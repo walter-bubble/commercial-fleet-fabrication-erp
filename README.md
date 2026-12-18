@@ -4,7 +4,6 @@
 
 ![Java](https://img.shields.io/badge/Java-25-orange?logo=openjdk)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2-brightgreen?logo=springboot)
-![React](https://img.shields.io/badge/React-Vite-blue?logo=react)
 ![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-316192?logo=postgresql)
 ![Security](https://img.shields.io/badge/Security-Spring%20Security-green)
 ![API](https://img.shields.io/badge/API-REST-blue)
@@ -346,4 +345,4 @@ Software Developer | Java Backend Developer
 
 ---
 
-*Built with Java, Spring Boot, PostgreSQL, React, and modern enterprise application development practices.*
+*Built with Java, Spring Boot, PostgreSQL, and modern enterprise application development practices.*
