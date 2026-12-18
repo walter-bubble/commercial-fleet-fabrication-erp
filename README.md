@@ -1,176 +1,349 @@
-Commercial Fleet Fabrication & Workshop ERP
+# 🚛 Commercial Fleet Fabrication & Workshop ERP
 
-A full-stack, zero-paperwork Enterprise Resource Planning (ERP) platform engineered for commercial truck body-building, chassis axle modifications, heavy-vehicle repairs, store inventory control, and executive financial governance.
+### Enterprise Resource Planning for Commercial Truck Body Building, Repairs, Workshop Operations & Financial Management
 
-How the ERP System Works
+![Java](https://img.shields.io/badge/Java-25-orange?logo=openjdk)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2-brightgreen?logo=springboot)
+![React](https://img.shields.io/badge/React-Vite-blue?logo=react)
+![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-316192?logo=postgresql)
+![Security](https://img.shields.io/badge/Security-Spring%20Security-green)
+![API](https://img.shields.io/badge/API-REST-blue)
 
-This platform replaces fragmented paper job cards, physical material requisitions, and manual spreadsheets with a connected, role-driven digital workflow across six specialized operational roles (SUPER_ADMIN, CLIENT, SALES_ADMIN, WORKSHOP_FOREMAN, PROCUREMENT_STORES, and ACCOUNTANT):
-1. Automated Onboarding & Access Governance: Users register through a unified endpoint where internal staff roles are automatically resolved from corporate email domains and protected by single-use, email-locked invite tokens issued by the SUPER_ADMIN, while clients register openly.
-2. Multi-Pathway Client Ordering & Quoting: Clients submit requests across three distinct service pathways—Custom New Body Builds (with chassis selection, axle configurations such as 4x2, 6x2, 6x4 bogie/tandem/double-diff, 8x4 double-steering, body/cabin color specs, and add-ons), Structural & Mechanical Repairs (with cloud-uploaded damage photos), or Ready-Made Yard Bodies. The SALES_ADMIN reviews specifications, generates an itemized quote, and configures staged payment milestones (e.g., 50% / 30% / 20%).
-3. Staged Milestone Billing & M-Pesa Reconciliation: Clients pay deposits and stage installments directly via M-Pesa STK Push (with automated Daraja webhook confirmation) or upload Bank EFT/RTGS slips for ACCOUNTANT verification, and download PDF Proforma Invoices generated dynamically via OpenPDF.
-4. Deposit-Gated Shop-Floor Fabrication: Once the initial deposit clears, the WORKSHOP_FOREMAN progresses builds across seven tracked fabrication milestones (CHASSIS_INTAKE through READY_FOR_PICKUP), uploading progress photos at each stage while final vehicle release remains gated until 100% balance clearance.
-5. Maker-Checker-Approver Procurement & Payroll: PROCUREMENT_STORES issues raw materials directly against vehicle job numbers and submits low-stock restock lists to Finance. Similarly, the WORKSHOP_FOREMAN onboards and verifies workshop artisans and support staff before the ACCOUNTANT enrolls them in payroll. Service-layer hard blocks strictly prevent the ACCOUNTANT from disbursing any supplier or payroll funds via M-Pesa until the SUPER_ADMIN reviews and signs off on the budget.
-6. Real-Time Profit Margin Analytics: Every store material issue and direct job expense is automatically aggregated against the vehicle's quoted revenue to calculate live Gross Profit, Profit Margin % (with automated low-margin alerts), and workshop-wide Net Profit.
+---
 
-Tech Stack
+## 📌 Overview
 
-• Backend: Java 25, Spring Boot 4.2, Spring Data JPA, Spring Security (JWT)
-• Database: PostgreSQL
-• Payments: M-Pesa Daraja API (STK Push, B2C Payouts & Event-Driven Webhooks)
-• Media & Documents: Cloudinary SDK (cloud image and receipt storage), OpenPDF (PDF proforma generation)
-• Frontend: React (Vite), Tailwind CSS, Axios
+**Commercial Fleet Fabrication & Workshop ERP** is a full-stack enterprise management platform designed to digitize and streamline the operations of commercial truck body-building, vehicle repair, and heavy-vehicle engineering workshops.
 
-Core REST API Endpoints
+The system replaces fragmented paper-based job cards, manual inventory records, physical material requisitions, and disconnected financial spreadsheets with a centralized, role-based digital platform.
 
+It integrates customer management, quotation generation, vehicle fabrication tracking, inventory management, procurement, payment processing, payroll, and financial analytics into one connected workflow.
 
-Authentication & Staff Invites (/api/auth)
+The platform is designed around real-world workshop operations, with financial approval controls, automated payment reconciliation, and job-level profitability monitoring.
 
+## ✨ Core Features
 
-Method	Endpoint	Access	Description
-POST
-	/api/auth/register	Public	Registers a new CLIENT or invite-verified internal staff member
-POST
-	/api/auth/login	Public	Authenticates credentials and issues a role-scoped JWT token
-POST
-	/api/auth/invites	SUPER_ADMIN	Generates a single-use, 48-hour invite code locked to a staff email
-GET
-	/api/auth/invites	SUPER_ADMIN	Lists all generated staff invite codes and usage statuses
+### 🔐 Authentication & Access Management
+- JWT-based authentication and authorization.
+- Six specialized user roles with role-based access control.
+- Public customer registration.
+- Controlled internal staff registration through administrator-issued invitations.
+- Single-use, email-locked invitation tokens.
+- Invitation expiration after 48 hours.
+- Protected administrative endpoints.
 
+### 🚚 Customer Orders & Quotation Management
+- Custom commercial truck body-building requests.
+- Structural and mechanical repair requests.
+- Ready-made truck body ordering.
+- Chassis model and axle configuration selection.
+- Support for 4x2, 6x2, 6x4, and 8x4 configurations.
+- Body and cabin color specifications.
+- Optional vehicle accessories and add-ons.
+- Itemized quotation generation.
+- Configurable staged payment milestones, such as 50%, 30%, and 20%.
 
-Worker Registry & Onboarding (/api/employees)
+### 🏭 Workshop & Fabrication Management
+- Seven-stage vehicle fabrication workflow.
+- Vehicle-specific production tracking.
+- Workshop progress photograph uploads.
+- Deposit-gated fabrication authorization.
+- Job-based material consumption tracking.
+- Workshop artisan and support staff registration.
+- Final vehicle release restricted until full payment clearance.
 
+### 💳 Payment & Financial Management
+- Safaricom M-Pesa Daraja API integration.
+- M-Pesa STK Push payment initiation.
+- Automated payment confirmation through Daraja callbacks.
+- Staged customer payment processing.
+- Bank EFT/RTGS payment slip uploads.
+- Accountant-managed bank payment verification.
+- Dynamic PDF proforma invoice generation using OpenPDF.
+- M-Pesa B2C supplier and payroll disbursements.
 
-Method	Endpoint	Access	Description
-POST
-	/api/employees	WORKSHOP_FOREMAN	Registers and verifies workshop artisans, casuals, and support staff
-GET
-	/api/employees/pending-payroll	ACCOUNTANT, SUPER_ADMIN	Lists verified workers awaiting pay-rate setup
-PATCH
-	/api/employees/{employeeId}/enroll-payroll	ACCOUNTANT	Sets pay rate and activates a verified worker for payroll batches
+### 📦 Inventory & Procurement Management
+- Centralized raw material inventory.
+- Material issuance against individual vehicle job numbers.
+- Automatic recording of material costs.
+- Low-stock monitoring and alerts.
+- Procurement requisition management.
+- Supplier budget preparation.
+- Super administrator budget approval.
+- Supplier payment disbursement.
+- Stock delivery confirmation and inventory updates.
 
+### 👷 Employee & Payroll Management
+- Workshop employee and artisan registration.
+- Employee verification by the workshop foreman.
+- Payroll enrollment by the accountant.
+- Employee pay-rate configuration.
+- Payroll batch preparation.
+- Administrative payroll approval.
+- M-Pesa B2C salary disbursements.
 
-Catalog & Ready-Made Inventory (/api/catalog)
+### 📊 Financial Analytics & Profitability
+- Vehicle-level revenue and expense tracking.
+- Automatic aggregation of material costs and direct job expenses.
+- Gross profit calculations.
+- Gross profit margin percentages.
+- Low-margin alerts.
+- Workshop-wide revenue and expense summaries.
+- Payroll and procurement expense tracking.
+- Net profit reporting.
 
+---
 
-Method	Endpoint	Access	Description
-GET
-	/api/catalog/chassis-models	Public	Lists supported commercial truck chassis models
-POST
-	/api/catalog/chassis-models	SALES_ADMIN, SUPER_ADMIN	Adds a new commercial truck chassis model
-GET
-	/api/catalog/body-types	Public	Lists available lorry body designs and sample photo galleries
-POST
-	/api/catalog/body-types	SALES_ADMIN, SUPER_ADMIN	Creates a body type with multipart Cloudinary showcase photos
-GET
-	/api/catalog/ready-made-bodies	Public	Lists pre-fabricated bodies currently available in the yard
-POST
-	/api/catalog/ready-made-bodies	SALES_ADMIN, SUPER_ADMIN	Adds a ready-made body listing with photos and dimensions
-GET
-	/api/catalog/addons	Public	Lists optional vehicle accessories and unit prices
+## 👥 User Roles & Permissions
 
+The platform implements role-based access control to separate operational responsibilities and maintain financial accountability.
 
-Build Orders & Fabrication Tracking (/api/orders)
+| Role | Responsibilities |
+|---|---|
+| `SUPER_ADMIN` | System administration, staff invitations, procurement approvals, payroll approvals, and financial oversight. |
+| `CLIENT` | Customer registration, order submission, quotation review, payments, and order tracking. |
+| `SALES_ADMIN` | Customer order management, quotations, pricing, and product catalog management. |
+| `WORKSHOP_FOREMAN` | Fabrication tracking, workshop employee registration, and production supervision. |
+| `PROCUREMENT_STORES` | Inventory management, material issuance, procurement requisitions, and stock receiving. |
+| `ACCOUNTANT` | Payment verification, financial management, payroll preparation, supplier budgets, and approved disbursements. |
 
+---
 
-Method	Endpoint	Access	Description
-POST
-	/api/orders	CLIENT	Submits a Custom New Build or Ready-Made Body order
-GET
-	/api/orders/my-orders	CLIENT	Retrieves all build orders belonging to the authenticated client
-GET
-	/api/orders	Staff Roles	Retrieves all workshop orders across statuses
-POST
-	/api/orders/{orderId}/quote	SALES_ADMIN, SUPER_ADMIN	Sets quoted price and generates staged payment milestones
-POST
-	/api/orders/{orderId}/stages	WORKSHOP_FOREMAN	Advances fabrication milestone and uploads progress photos
-GET
-	/api/orders/{orderId}/proforma-pdf	Authenticated	Generates and downloads an OpenPDF proforma invoice
+## 🔄 System Workflow
 
+The application connects the entire operational lifecycle of a commercial vehicle fabrication business.
 
-Repairs & Milestone Payments (/api/repairs, /api/payments)
+1. **Customer Registration:** Customers create accounts and submit custom body-building, repair, or ready-made body requests.
+2. **Quotation Generation:** The sales department reviews specifications, prepares itemized quotations, and configures payment milestones.
+3. **Deposit Payment:** Customers pay the required initial deposit through M-Pesa or an approved bank transfer.
+4. **Workshop Production:** Once the deposit is confirmed, the workshop foreman manages fabrication through seven production milestones.
+5. **Inventory & Procurement:** Materials are issued against vehicle jobs, while low-stock items trigger procurement requisitions.
+6. **Financial Approval:** The accountant prepares supplier budgets and payroll batches for super administrator approval.
+7. **Final Vehicle Release:** The system restricts vehicle release until the customer's outstanding balance is fully cleared.
+8. **Financial Analysis:** Revenue and operational expenses are aggregated to calculate job-level and workshop-wide profitability.
 
+---
 
-Method	Endpoint	Access	Description
-POST
-	/api/repairs	CLIENT	Submits a structural/mechanical repair request with damage photos
-POST
-	/api/payments/mpesa/stk-push	CLIENT	Initiates an M-Pesa Daraja STK Push for an order milestone
-POST
-	/api/payments/{milestoneId}/eft-slip	CLIENT	Uploads a Bank EFT/RTGS slip to Cloudinary for verification
-PATCH
-	/api/payments/{milestoneId}/verify-eft	ACCOUNTANT	Approves or rejects an uploaded Bank EFT payment slip
+## 🛠️ Technology Stack
 
+| Layer | Technologies |
+|---|---|
+| Backend Language | Java 25 |
+| Backend Framework | Spring Boot 4.2 |
+| Persistence | Spring Data JPA |
+| Security | Spring Security, JWT |
+| Database | PostgreSQL |
+| Payment Integration | Safaricom M-Pesa Daraja API |
+| Payment Processing | STK Push, B2C, Webhooks |
+| Cloud Storage | Cloudinary |
+| PDF Generation | OpenPDF |
+| Frontend | React |
+| Frontend Tooling | Vite |
+| Styling | Tailwind CSS |
+| HTTP Client | Axios |
+| Build Tool | Maven |
 
-Store Inventory & Procurement Gate (/api/procurement)
+---
 
+## 🏗️ System Modules & REST API
 
-Method	Endpoint	Access	Description
-GET
-	/api/procurement/inventory/low-stock	PROCUREMENT_STORES, ACCOUNTANT, SUPER_ADMIN	Lists raw materials at or below reorder threshold
-POST
-	/api/procurement/inventory/issue	PROCUREMENT_STORES	Issues stock to a specific lorry order and logs material cost
-POST
-	/api/procurement/requisitions	PROCUREMENT_STORES	Submits a material restock requisition to Finance
-PUT
-	/api/procurement/requisitions/{id}/budget	ACCOUNTANT	Formulates supplier pricing and submits budget for approval
-PATCH
-	/api/procurement/requisitions/{id}/approve	SUPER_ADMIN	Approves or rejects a formulated procurement budget
-POST
-	/api/procurement/requisitions/{id}/disburse	ACCOUNTANT	Disburses approved supplier funds via M-Pesa or logged reference
-PATCH
-	/api/procurement/requisitions/{id}/receive-stock	PROCUREMENT_STORES	Confirms delivery and increments store inventory quantities
+The backend exposes RESTful endpoints organized around the application's major business modules.
 
+### 1. Authentication & Staff Invitations
 
-Payroll Gate & Profit Margin Analytics (/api/finance)
+**Base URL:** `/api/auth`
 
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/register` | Public |
+| POST | `/login` | Public |
+| POST | `/invites` | SUPER_ADMIN |
+| GET | `/invites` | SUPER_ADMIN |
 
-Method	Endpoint	Access	Description
-POST
-	/api/finance/payroll/batches	ACCOUNTANT	Formulates a salary batch for active registered workers
-PATCH
-	/api/finance/payroll/batches/{batchId}/approve	SUPER_ADMIN	Approves or rejects a formulated payroll batch
-POST
-	/api/finance/payroll/batches/{batchId}/disburse	ACCOUNTANT	Executes M-Pesa B2C salary payouts for approved batches
-GET
-	/api/finance/analytics/orders/{orderId}/margin	SUPER_ADMIN	Computes real-time gross profit and margin % for a single lorry
-GET
-	/api/finance/analytics/summary	SUPER_ADMIN	Returns workshop-wide revenue, expenses, payroll, and net profit
+### 2. Employee Management
 
+**Base URL:** `/api/employees`
 
-Environment Variables
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/` | WORKSHOP_FOREMAN |
+| GET | `/pending-payroll` | ACCOUNTANT, SUPER_ADMIN |
+| PATCH | `/{employeeId}/enroll-payroll` | ACCOUNTANT |
 
-Configure the following environment variables before starting the application:
+### 3. Catalog Management
 
-Variable	Description
-DB_URL
-	PostgreSQL JDBC connection URL (e.g., jdbc:postgresql://localhost:5432/workshop_erp)
-DB_USERNAME
-	PostgreSQL username
-DB_PASSWORD
-	PostgreSQL password
-JWT_SECRET
-	Standard Base64-encoded 512-bit secret key for signing JWT tokens
-BOOTSTRAP_ADMIN_CODE
-	One-time setup code for registering the initial SUPER_ADMIN account
-MPESA_ENV
-	Daraja environment (sandbox or production)
-MPESA_CONSUMER_KEY
-	Daraja API Consumer Key
-MPESA_CONSUMER_SECRET
-	Daraja API Consumer Secret
-MPESA_SHORTCODE
-	M-Pesa Paybill or Till shortcode
-MPESA_PASSKEY
-	Lipa Na M-Pesa Online passkey
-MPESA_WEBHOOK_SECRET
-	Secret token validating incoming Daraja callback requests
-MPESA_CALLBACK_BASE_URL
-	Public HTTPS base URL for M-Pesa callbacks
-CLOUDINARY_CLOUD_NAME
-	Cloudinary environment cloud name
-CLOUDINARY_API_KEY
-	Cloudinary API key
-CLOUDINARY_API_SECRET
-	Cloudinary API secret
-CORS_ORIGINS
-	Allowed frontend origins (e.g., http://localhost:5173)
+**Base URL:** `/api/catalog`
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/chassis-models` | Public |
+| POST | `/chassis-models` | SALES_ADMIN, SUPER_ADMIN |
+| GET | `/body-types` | Public |
+| POST | `/body-types` | SALES_ADMIN, SUPER_ADMIN |
+| GET | `/ready-made-bodies` | Public |
+| POST | `/ready-made-bodies` | SALES_ADMIN, SUPER_ADMIN |
+| GET | `/addons` | Public |
+
+### 4. Orders & Fabrication
+
+**Base URL:** `/api/orders`
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/` | CLIENT |
+| GET | `/my-orders` | CLIENT |
+| GET | `/` | Staff Roles |
+| POST | `/{orderId}/quote` | SALES_ADMIN, SUPER_ADMIN |
+| POST | `/{orderId}/stages` | WORKSHOP_FOREMAN |
+| GET | `/{orderId}/proforma-pdf` | Authenticated Users |
+
+### 5. Repairs & Payments
+
+**Base URLs:** `/api/repairs`, `/api/payments`
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/repairs` | CLIENT |
+| POST | `/api/payments/mpesa/stk-push` | CLIENT |
+| POST | `/api/payments/{milestoneId}/eft-slip` | CLIENT |
+| PATCH | `/api/payments/{milestoneId}/verify-eft` | ACCOUNTANT |
+
+### 6. Inventory & Procurement
+
+**Base URL:** `/api/procurement`
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/inventory/low-stock` | PROCUREMENT_STORES, ACCOUNTANT, SUPER_ADMIN |
+| POST | `/inventory/issue` | PROCUREMENT_STORES |
+| POST | `/requisitions` | PROCUREMENT_STORES |
+| PUT | `/requisitions/{id}/budget` | ACCOUNTANT |
+| PATCH | `/requisitions/{id}/approve` | SUPER_ADMIN |
+| POST | `/requisitions/{id}/disburse` | ACCOUNTANT |
+| PATCH | `/requisitions/{id}/receive-stock` | PROCUREMENT_STORES |
+
+### 7. Finance & Payroll
+
+**Base URL:** `/api/finance`
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/payroll/batches` | ACCOUNTANT |
+| PATCH | `/payroll/batches/{batchId}/approve` | SUPER_ADMIN |
+| POST | `/payroll/batches/{batchId}/disburse` | ACCOUNTANT |
+| GET | `/analytics/orders/{orderId}/margin` | SUPER_ADMIN |
+| GET | `/analytics/summary` | SUPER_ADMIN |
+
+---
+
+## 🔒 Financial Governance & Security
+
+A major architectural consideration is the separation of financial responsibilities through a maker-checker-approver workflow.
+
+The system enforces the following controls:
+
+- **Role-Based Authorization:** Users can only access operations permitted by their assigned roles.
+- **Controlled Staff Onboarding:** Internal accounts require administrator-issued invitation tokens.
+- **Payment Verification:** M-Pesa payments are confirmed through callbacks, while bank transfers require accountant verification.
+- **Procurement Approval:** Supplier budgets must receive super administrator approval before disbursement.
+- **Payroll Approval:** Payroll batches must be approved before salary disbursement.
+- **Production Authorization:** Fabrication cannot commence before the required deposit is confirmed.
+- **Vehicle Release Control:** Final vehicle release is restricted until full payment clearance.
+
+These controls promote accountability, reduce unauthorized financial transactions, and maintain clear separation of duties.
+
+---
+
+## ⚙️ Environment Configuration
+
+The application requires environment variables for database connectivity, authentication, payment processing, and cloud storage.
+
+| Variable | Description |
+|---|---|
+| `DB_URL` | PostgreSQL JDBC connection URL |
+| `DB_USERNAME` | PostgreSQL username |
+| `DB_PASSWORD` | PostgreSQL password |
+| `JWT_SECRET` | Base64-encoded 512-bit JWT signing secret |
+| `BOOTSTRAP_ADMIN_CODE` | Initial SUPER_ADMIN registration code |
+| `MPESA_ENV` | Daraja environment (`sandbox` or `production`) |
+| `MPESA_CONSUMER_KEY` | Daraja consumer key |
+| `MPESA_CONSUMER_SECRET` | Daraja consumer secret |
+| `MPESA_SHORTCODE` | M-Pesa Paybill or Till shortcode |
+| `MPESA_PASSKEY` | Lipa Na M-Pesa Online passkey |
+| `MPESA_WEBHOOK_SECRET` | Payment callback validation secret |
+| `MPESA_CALLBACK_BASE_URL` | Public HTTPS callback URL |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` | Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret |
+| `CORS_ORIGINS` | Allowed frontend origins |
+
+### Example Configuration
+
+Create a local environment configuration using the variables above.
+
+```properties
+DB_URL=jdbc:postgresql://localhost:5432/workshop_erp
+DB_USERNAME=postgres
+DB_PASSWORD=your_password
+
+JWT_SECRET=your_base64_secret
+BOOTSTRAP_ADMIN_CODE=your_admin_code
+
+MPESA_ENV=sandbox
+MPESA_CONSUMER_KEY=your_consumer_key
+MPESA_CONSUMER_SECRET=your_consumer_secret
+MPESA_SHORTCODE=your_shortcode
+MPESA_PASSKEY=your_passkey
+MPESA_WEBHOOK_SECRET=your_webhook_secret
+MPESA_CALLBACK_BASE_URL=https://your-domain.com
+
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+
+CORS_ORIGINS=http://localhost:5173
+```
+
+> **Security:** Never commit actual credentials, API keys, passwords, or production secrets to GitHub. Use environment variables or a dedicated secrets manager.
+
+---
+
+## 💡 Key Engineering Concepts Demonstrated
+
+- Enterprise application architecture.
+- RESTful API development.
+- Java and Spring Boot backend engineering.
+- Spring Security and JWT authentication.
+- Role-based access control.
+- Relational database design and persistence.
+- Third-party API integration.
+- Event-driven payment confirmation.
+- Cloud-based file and image management.
+- Dynamic PDF generation.
+- Multi-stage business workflow automation.
+- Financial approval and disbursement controls.
+- Inventory and procurement management.
+- Payroll processing.
+- Business intelligence and profitability analytics.
+
+---
+
+## 🎯 Project Objective
+
+The objective of this project is to demonstrate how modern software engineering can transform complex industrial operations into an integrated digital management system.
+
+By connecting customer management, workshop production, procurement, inventory, payment processing, payroll, and financial analytics, the platform provides a unified approach to managing commercial vehicle fabrication and repair operations.
+
+---
+
+## 👨‍💻 Author
+
+**Walter Munene**
+
+Software Developer | Java Backend Developer
+
+- GitHub: [@walter-bubble](https://github.com/walter-bubble)
+
+---
+
+*Built with Java, Spring Boot, PostgreSQL, React, and modern enterprise application development practices.*
