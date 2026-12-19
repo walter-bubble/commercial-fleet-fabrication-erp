@@ -1,10 +1,12 @@
 package com.JomeTech.jometech.service;
 
+import com.JomeTech.jometech.dto.response.StaffInviteResponse;
 import com.JomeTech.jometech.enums.Role;
 import com.JomeTech.jometech.model.AppUser;
 import com.JomeTech.jometech.model.StaffInviteCode;
 import com.JomeTech.jometech.repository.StaffInviteCodeRepository;
 import com.JomeTech.jometech.util.EmailRoleResolver;
+import com.walter.toolkit.security_starter.audit.Auditable;
 import com.walter.toolkit.security_starter.exception.ApiException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -23,19 +25,19 @@ public class StaffInviteService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     @Transactional
-    public StaffInviteCode generateInviteCode(String targetEmailAddress, AppUser superAdmin) {
+    @Auditable(action = "GENERATE_STAFF_INVITE")
+    public StaffInviteResponse generateInviteCode(String targetEmailAddress, AppUser superAdmin) {
         String normalizedEmail = targetEmailAddress.toLowerCase().trim();
         Role resolvedRole = emailRoleResolver.resolveRoleFromEmail(normalizedEmail);
 
         if (!emailRoleResolver.isStaffRole(resolvedRole)) {
-            throw new ApiException(
-                    HttpStatus.BAD_REQUEST,
-                    "INVALID_STAFF_DOMAIN",
-                    "Invite codes can only be generated for internal @jom*.com staff emails"
-            );
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_STAFF_DOMAIN", "Invite codes can only be generated for internal corporate staff email domains");
         }
 
-        String generatedCode = "JOM-" + generateRandomString(6);
+        String generatedCode;
+        do {
+            generatedCode = "INV-" + generateRandomString(6);
+        } while (inviteCodeRepository.findByInviteCode(generatedCode).isPresent());
 
         StaffInviteCode invite = new StaffInviteCode();
         invite.setInviteCode(generatedCode);
@@ -45,7 +47,19 @@ public class StaffInviteService {
         invite.setExpiresAt(Instant.now().plus(48, ChronoUnit.HOURS));
         invite.setCreatedBy(superAdmin);
 
-        return inviteCodeRepository.save(invite);
+        StaffInviteCode saved = inviteCodeRepository.save(invite);
+        return mapToResponse(saved);
+    }
+    public StaffInviteResponse mapToResponse(StaffInviteCode i) {
+        return new StaffInviteResponse(
+                i.getId(),
+                i.getInviteCode(),
+                i.getTargetEmailAddress(),
+                i.getAssignedRole(),
+                i.isUsed(),
+                i.getExpiresAt(),
+                i.getCreatedAt()
+        );
     }
 
     private String generateRandomString(int length) {

@@ -5,12 +5,10 @@ import com.JomeTech.jometech.dto.request.RegisterUserRequest;
 import com.JomeTech.jometech.dto.response.StaffInviteResponse;
 import com.JomeTech.jometech.dto.response.UserProfileResponse;
 import com.JomeTech.jometech.model.AppUser;
-import com.JomeTech.jometech.model.StaffInviteCode;
-import com.JomeTech.jometech.repository.AppUserRepository;
 import com.JomeTech.jometech.repository.StaffInviteCodeRepository;
 import com.JomeTech.jometech.service.RegistrationService;
 import com.JomeTech.jometech.service.StaffInviteService;
-import com.walter.toolkit.security_starter.exception.ApiException;
+import com.JomeTech.jometech.util.CurrentUserProvider;
 import com.walter.toolkit.security_starter.response.ApiResponse;
 import com.walter.toolkit.security_starter.user.CustomUserDetails;
 import jakarta.validation.Valid;
@@ -31,7 +29,7 @@ public class AuthRegistrationController {
     private final RegistrationService registrationService;
     private final StaffInviteService staffInviteService;
     private final StaffInviteCodeRepository inviteCodeRepository;
-    private final AppUserRepository appUserRepository;
+    private final CurrentUserProvider currentUserProvider;
 
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<UserProfileResponse>> register(@Valid @RequestBody RegisterUserRequest request) {
@@ -39,27 +37,29 @@ public class AuthRegistrationController {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Account registered successfully", response));
     }
+    @GetMapping("/me")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<UserProfileResponse>> getCurrentUserProfile(
+            @AuthenticationPrincipal CustomUserDetails principal) {
+
+        AppUser user = currentUserProvider.getCurrentUser(principal);
+        UserProfileResponse profile = new UserProfileResponse(
+                user.getId(),
+                user.getFullName(),
+                user.getEmailAddress(),
+                user.getPhoneNumber(),
+                user.getNationalId(),
+                user.getRole(),
+                user.getCreatedAt()
+        );
+        return ResponseEntity.ok(ApiResponse.success("Authenticated user profile retrieved", profile));
+    }
 
     @PostMapping("/invites")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ResponseEntity<ApiResponse<StaffInviteResponse>> generateStaffInvite(
-            @Valid @RequestBody GenerateInviteCodeRequest request,
-            @AuthenticationPrincipal CustomUserDetails principal) {
-
-        AppUser superAdmin = appUserRepository.findByEmailAddress(principal.getUsername())
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "USER_NOT_FOUND", "Authenticated user not found"));
-
-        StaffInviteCode invite = staffInviteService.generateInviteCode(request.targetEmailAddress(), superAdmin);
-
-        StaffInviteResponse response = new StaffInviteResponse(
-                invite.getId(),
-                invite.getInviteCode(),
-                invite.getTargetEmailAddress(),
-                invite.getAssignedRole(),
-                invite.isUsed(),
-                invite.getExpiresAt(),
-                invite.getCreatedAt()
-        );
+    public ResponseEntity<ApiResponse<StaffInviteResponse>> generateStaffInvite(@Valid @RequestBody GenerateInviteCodeRequest request, @AuthenticationPrincipal CustomUserDetails principal) {
+        AppUser superAdmin = currentUserProvider.getCurrentUser(principal);
+        StaffInviteResponse response = staffInviteService.generateInviteCode(request.targetEmailAddress(), superAdmin);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Staff invite code generated", response));
     }
@@ -69,15 +69,7 @@ public class AuthRegistrationController {
     public ResponseEntity<ApiResponse<List<StaffInviteResponse>>> getAllInvites() {
         List<StaffInviteResponse> invites = inviteCodeRepository.findAllByOrderByCreatedAtDesc()
                 .stream()
-                .map(i -> new StaffInviteResponse(
-                        i.getId(),
-                        i.getInviteCode(),
-                        i.getTargetEmailAddress(),
-                        i.getAssignedRole(),
-                        i.isUsed(),
-                        i.getExpiresAt(),
-                        i.getCreatedAt()
-                ))
+                .map(staffInviteService::mapToResponse)
                 .toList();
         return ResponseEntity.ok(ApiResponse.success("Staff invites retrieved", invites));
     }

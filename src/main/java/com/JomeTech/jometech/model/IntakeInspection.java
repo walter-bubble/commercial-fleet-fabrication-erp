@@ -24,16 +24,16 @@ public class IntakeInspection {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "inspected_by_id",nullable = false)
     private AppUser inspectedBy;
 
-    @OneToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "build_order_id",nullable = false)
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "build_order_id")
     private BuildOrder buildOrder;
 
-    @OneToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "repair_request_id",nullable = false)
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "repair_request_id")
     private RepairRequest repairRequest;
 
     @Column(name = "odometer_reading",length = 30)
@@ -42,10 +42,10 @@ public class IntakeInspection {
     @Column(name = "fuel_level")
     private String fuelLevel;
 
-    @Column(name = "existing_damages_notes")
+    @Column(name = "existing_damages_notes",length = 1000)
     private String existingDamagesNotes;
 
-    @Column(name = "accessories_in_cab")
+    @Column(name = "accessories_in_cab",length = 1000)
     private String accessoriesInCab;
 
     @ElementCollection

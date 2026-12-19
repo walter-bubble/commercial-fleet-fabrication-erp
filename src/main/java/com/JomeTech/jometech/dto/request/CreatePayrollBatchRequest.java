@@ -1,5 +1,6 @@
 package com.JomeTech.jometech.dto.request;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -18,6 +19,7 @@ public record CreatePayrollBatchRequest(
         LocalDate periodEnd,
 
         @NotEmpty(message = "Payroll batch must contain at least one worker")
+        @Valid
         List<PayrollItemInput> items
 ) {
 }

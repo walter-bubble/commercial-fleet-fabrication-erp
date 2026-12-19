@@ -1,5 +1,6 @@
 package com.JomeTech.jometech.dto.request;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 
@@ -13,6 +14,7 @@ public record FormulatePurchaseBudgetRequest(
         String supplierPhoneOrPaybill,
 
         @NotEmpty(message = "Item prices are required")
+        @Valid
         List<BudgetItemPriceRequest> itemPrices
 ) {
 }

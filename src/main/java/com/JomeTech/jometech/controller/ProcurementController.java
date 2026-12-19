@@ -1,10 +1,11 @@
 package com.JomeTech.jometech.controller;
 
-import com.JomeTech.jometech.dto.request.AdminApprovalRequest;
-import com.JomeTech.jometech.dto.request.CreatePurchaseRequisitionRequest;
-import com.JomeTech.jometech.dto.request.FormulatePurchaseBudgetRequest;
-import com.JomeTech.jometech.dto.request.IssueMaterialRequest;
+import com.JomeTech.jometech.dto.request.*;
+import com.JomeTech.jometech.dto.response.InventoryItemResponse;
+import com.JomeTech.jometech.dto.response.MaterialIssueResponse;
+import com.JomeTech.jometech.dto.response.PurchaseRequisitionResponse;
 import com.JomeTech.jometech.enums.PaymentMethod;
+import com.JomeTech.jometech.enums.RequisitionStatus;
 import com.JomeTech.jometech.model.AppUser;
 import com.JomeTech.jometech.model.InventoryItem;
 import com.JomeTech.jometech.model.MaterialIssue;
@@ -16,6 +17,9 @@ import com.walter.toolkit.security_starter.response.ApiResponse;
 import com.walter.toolkit.security_starter.user.CustomUserDetails;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,61 +35,110 @@ import java.util.UUID;
 public class ProcurementController {
 
     private final ProcurementService procurementService;
-    private final InventoryItemRepository inventoryItemRepository;
     private final CurrentUserProvider currentUserProvider;
+
+    @PostMapping("/inventory")
+    @PreAuthorize("hasAnyRole('PROCUREMENT_STORES', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<InventoryItemResponse>> createInventoryItem(
+            @Valid @RequestBody CreateInventoryItemRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Inventory item created", procurementService.createInventoryItem(request)));
+    }
+
+    @GetMapping("/inventory")
+    @PreAuthorize("hasAnyRole('WORKSHOP_FOREMAN', 'PROCUREMENT_STORES', 'ACCOUNTANT', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<List<InventoryItemResponse>>> getAllInventoryItems() {
+        return ResponseEntity.ok(ApiResponse.success("Inventory items retrieved", procurementService.getAllInventoryItems()));
+    }
+
+    @GetMapping("/inventory/{itemId}")
+    @PreAuthorize("hasAnyRole('WORKSHOP_FOREMAN', 'PROCUREMENT_STORES', 'ACCOUNTANT', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<InventoryItemResponse>> getInventoryItemById(@PathVariable UUID itemId) {
+        return ResponseEntity.ok(ApiResponse.success("Inventory item details retrieved", procurementService.getInventoryItemById(itemId)));
+    }
 
     @GetMapping("/inventory/low-stock")
     @PreAuthorize("hasAnyRole('PROCUREMENT_STORES', 'ACCOUNTANT', 'SUPER_ADMIN')")
-    public ResponseEntity<ApiResponse<List<InventoryItem>>> getLowStockItems() {
-        return ResponseEntity.ok(ApiResponse.success("Low stock items", inventoryItemRepository.findLowStockItems()));
+    public ResponseEntity<ApiResponse<List<InventoryItemResponse>>> getLowStockItems() {
+        return ResponseEntity.ok(ApiResponse.success("Low stock items retrieved", procurementService.getLowStockInventoryItems()));
     }
 
     @PostMapping("/inventory/issue")
     @PreAuthorize("hasRole('PROCUREMENT_STORES')")
-    public ResponseEntity<ApiResponse<MaterialIssue>> issueMaterial(@Valid @RequestBody IssueMaterialRequest request, @AuthenticationPrincipal CustomUserDetails principal) {
+    public ResponseEntity<ApiResponse<MaterialIssueResponse>> issueMaterial(
+            @Valid @RequestBody IssueMaterialRequest request,
+            @AuthenticationPrincipal CustomUserDetails principal) {
+
         AppUser stores = currentUserProvider.getCurrentUser(principal);
-        MaterialIssue issue = procurementService.issueMaterialToJob(request, stores);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Material issued to job", issue));
+                .body(ApiResponse.success("Material issued to job", procurementService.issueMaterialToJob(request, stores)));
     }
 
     @PostMapping("/requisitions")
     @PreAuthorize("hasRole('PROCUREMENT_STORES')")
-    public ResponseEntity<ApiResponse<PurchaseRequisition>> createRequisition(@Valid @RequestBody CreatePurchaseRequisitionRequest request, @AuthenticationPrincipal CustomUserDetails principal) {
+    public ResponseEntity<ApiResponse<PurchaseRequisitionResponse>> createRequisition(
+            @Valid @RequestBody CreatePurchaseRequisitionRequest request,
+            @AuthenticationPrincipal CustomUserDetails principal) {
+
         AppUser stores = currentUserProvider.getCurrentUser(principal);
-        PurchaseRequisition req = procurementService.createRequisitionByStores(request, stores);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Purchase requisition submitted to Finance", req));
+                .body(ApiResponse.success("Purchase requisition submitted to Finance", procurementService.createRequisitionByStores(request, stores)));
+    }
+
+    @GetMapping("/requisitions")
+    @PreAuthorize("hasAnyRole('PROCUREMENT_STORES', 'ACCOUNTANT', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<Page<PurchaseRequisitionResponse>>> getRequisitions(
+            @RequestParam(required = false) RequisitionStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+
+        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return ResponseEntity.ok(ApiResponse.success("Purchase requisitions retrieved", procurementService.getRequisitions(status, pageable)));
+    }
+
+    @GetMapping("/requisitions/{requisitionId}")
+    @PreAuthorize("hasAnyRole('PROCUREMENT_STORES', 'ACCOUNTANT', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<PurchaseRequisitionResponse>> getRequisitionById(@PathVariable UUID requisitionId) {
+        return ResponseEntity.ok(ApiResponse.success("Purchase requisition details retrieved", procurementService.getRequisitionById(requisitionId)));
     }
 
     @PutMapping("/requisitions/{requisitionId}/budget")
     @PreAuthorize("hasRole('ACCOUNTANT')")
-    public ResponseEntity<ApiResponse<PurchaseRequisition>> formulateBudget(@PathVariable UUID requisitionId, @Valid @RequestBody FormulatePurchaseBudgetRequest request, @AuthenticationPrincipal CustomUserDetails principal) {
+    public ResponseEntity<ApiResponse<PurchaseRequisitionResponse>> formulateBudget(
+            @PathVariable UUID requisitionId,
+            @Valid @RequestBody FormulatePurchaseBudgetRequest request,
+            @AuthenticationPrincipal CustomUserDetails principal) {
+
         AppUser accountant = currentUserProvider.getCurrentUser(principal);
-        PurchaseRequisition req = procurementService.formulateBudgetByAccountant(requisitionId, request, accountant);
-        return ResponseEntity.ok(ApiResponse.success("Purchase budget sent to Super Admin for approval", req));
+        return ResponseEntity.ok(ApiResponse.success("Purchase budget sent to Super Admin for approval", procurementService.formulateBudgetByAccountant(requisitionId, request, accountant)));
     }
 
     @PatchMapping("/requisitions/{requisitionId}/approve")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ResponseEntity<ApiResponse<PurchaseRequisition>> reviewBySuperAdmin(@PathVariable UUID requisitionId, @Valid @RequestBody AdminApprovalRequest request, @AuthenticationPrincipal CustomUserDetails principal) {
+    public ResponseEntity<ApiResponse<PurchaseRequisitionResponse>> reviewBySuperAdmin(
+            @PathVariable UUID requisitionId,
+            @Valid @RequestBody AdminApprovalRequest request,
+            @AuthenticationPrincipal CustomUserDetails principal) {
+
         AppUser superAdmin = currentUserProvider.getCurrentUser(principal);
-        PurchaseRequisition req = procurementService.reviewRequisitionBySuperAdmin(requisitionId, request, superAdmin);
-        return ResponseEntity.ok(ApiResponse.success("Super Admin review recorded", req));
+        return ResponseEntity.ok(ApiResponse.success("Super Admin review recorded", procurementService.reviewRequisitionBySuperAdmin(requisitionId, request, superAdmin)));
     }
 
     @PostMapping("/requisitions/{requisitionId}/disburse")
     @PreAuthorize("hasRole('ACCOUNTANT')")
-    public ResponseEntity<ApiResponse<PurchaseRequisition>> disburseFunds(@PathVariable UUID requisitionId, @RequestParam PaymentMethod method, @RequestParam(required = false) String manualRef, @AuthenticationPrincipal CustomUserDetails principal) {
+    public ResponseEntity<ApiResponse<PurchaseRequisitionResponse>> disburseFunds(
+            @PathVariable UUID requisitionId,
+            @RequestParam PaymentMethod method,
+            @RequestParam(required = false) String manualRef,
+            @AuthenticationPrincipal CustomUserDetails principal) {
+
         AppUser accountant = currentUserProvider.getCurrentUser(principal);
-        PurchaseRequisition req = procurementService.disburseRequisitionFunds(requisitionId, method, manualRef, accountant);
-        return ResponseEntity.ok(ApiResponse.success("Procurement funds disbursed", req));
+        return ResponseEntity.ok(ApiResponse.success("Procurement funds disbursed", procurementService.disburseRequisitionFunds(requisitionId, method, manualRef, accountant)));
     }
 
     @PatchMapping("/requisitions/{requisitionId}/receive-stock")
     @PreAuthorize("hasRole('PROCUREMENT_STORES')")
-    public ResponseEntity<ApiResponse<PurchaseRequisition>> receiveStock(@PathVariable UUID requisitionId) {
-        PurchaseRequisition req = procurementService.receiveStockIntoStore(requisitionId);
-        return ResponseEntity.ok(ApiResponse.success("Items received into store inventory", req));
+    public ResponseEntity<ApiResponse<PurchaseRequisitionResponse>> receiveStock(@PathVariable UUID requisitionId) {
+        return ResponseEntity.ok(ApiResponse.success("Items received into store inventory", procurementService.receiveStockIntoStore(requisitionId)));
     }
 }

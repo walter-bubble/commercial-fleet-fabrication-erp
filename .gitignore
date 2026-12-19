@@ -31,3 +31,15 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Environment & Local Secrets ###
+.env
+.env.*
+*.env
+application-local.properties
+application-dev.properties
+
+### Logs & OS Files ###
+*.log
+.DS_Store
+Thumbs.db

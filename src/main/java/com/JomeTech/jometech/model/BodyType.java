@@ -28,7 +28,7 @@ public class BodyType {
     @Column(nullable = false,unique = true,length = 60)
     private String name;
 
-    @Column(name = "description",nullable = false,length = 500)
+    @Column(name = "description",length = 500)
     private String description;
 
     @Column(name = "base_price",nullable = false,precision = 19,scale = 2)

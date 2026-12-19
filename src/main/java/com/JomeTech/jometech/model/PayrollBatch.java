@@ -32,11 +32,11 @@ public class PayrollBatch {
     private AppUser formulatedByAccountant;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "approved_by_super_admin_id",nullable = false)
+    @JoinColumn(name = "approved_by_super_admin_id")
     private AppUser approvedBySuperAdmin;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "disbursed_by_accountant_id",nullable = false)
+    @JoinColumn(name = "disbursed_by_accountant_id")
     private AppUser disbursedByAccountant;
 
     @OneToMany(mappedBy = "payrollBatch",cascade = CascadeType.ALL,orphanRemoval = true)
@@ -67,16 +67,16 @@ public class PayrollBatch {
     @Column(name = "status",nullable = false)
     private PayrollStatus status = PayrollStatus.DRAFT;
 
-    @Column(name = "rejection_reasons")
+    @Column(name = "rejection_reasons",length = 500)
     private String rejectionReason;
 
     @CreationTimestamp
     @Column(name = "created_at",nullable = false,updatable = false)
     private Instant createdAt;
 
-    @Column(name = "approved_at",nullable = false)
+    @Column(name = "approved_at")
     private Instant approvedAt;
 
-    @Column(name = "disbursed_at",nullable = false)
+    @Column(name = "disbursed_at")
     private Instant disbursedAt;
 }

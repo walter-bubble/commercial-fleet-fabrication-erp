@@ -39,10 +39,10 @@ public class ReadyMadeBody {
     @Column(name = "dimensions",nullable = false)
     private String dimensions;
 
-    @Column(name = "steel_gauge",nullable = false)
+    @Column(name = "steel_gauge")
     private String steelGauge;
 
-    @Column(name = "current_color",nullable = false)
+    @Column(name = "current_color")
     private String currentColor;
 
     @Column(name = "price",nullable = false,precision = 19,scale = 2)

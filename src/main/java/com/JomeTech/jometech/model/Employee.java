@@ -32,8 +32,8 @@ public class Employee {
     @JoinColumn(name = "hired_by_foreman_id",nullable = false)
     private AppUser hiredByForeman;
 
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "enrolled_by_accountant_id",nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "enrolled_by_accountant_id")
     private AppUser enrolledByAccountant;
 
     @Column(name = "full_name",nullable = false)
@@ -52,7 +52,7 @@ public class Employee {
     @Column(nullable = false)
     private EmploymentType employmentType;
 
-    @Column(nullable = false,precision = 19,scale = 2)
+    @Column(precision = 19,scale = 2)
     private BigDecimal basePayRate;
 
     @Column(name = "verified_by_foreman", nullable = false)

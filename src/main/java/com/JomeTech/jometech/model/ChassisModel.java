@@ -28,7 +28,7 @@ public class ChassisModel {
     @Column(name = "model_name",nullable = false,unique = true)
     private String modelName;
 
-    @Column(name = "tonnage_capacity",nullable = false)
+    @Column(name = "tonnage_capacity")
     private String tonnageCapacity;
 
     @Column(name = "active",nullable = false)

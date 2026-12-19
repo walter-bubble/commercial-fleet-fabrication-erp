@@ -1,5 +1,7 @@
 package com.JomeTech.jometech.dto.request;
 
+import com.walter.toolkit.security_starter.validation.StrongPassword;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -9,6 +11,7 @@ public record RegisterUserRequest(
         String fullName,
 
         @NotBlank(message = "emailAddress is required")
+        @Email(message = "Invalid email format")
         @Size(max=150)
         String emailAddress,
 
@@ -21,7 +24,7 @@ public record RegisterUserRequest(
         String nationalId,
 
         @NotBlank(message = "password is required")
-        @Size(min=8,message = "password must be atleast 8 characters")
+       @StrongPassword
         String password,
 
         String inviteCode

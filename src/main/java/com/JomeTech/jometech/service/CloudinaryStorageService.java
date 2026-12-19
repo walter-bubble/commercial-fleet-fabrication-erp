@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -19,9 +20,21 @@ public class CloudinaryStorageService {
 
     private final Cloudinary cloudinary;
 
+    private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
+            "image/jpeg",
+            "image/jpg",
+            "image/png",
+            "image/webp",
+            "application/pdf"
+    );
+
     public String uploadFile(MultipartFile file,String folder){
         if(file==null || file.isEmpty()){
             throw new ApiException(HttpStatus.BAD_REQUEST,"UPLOAD_CAN'T_BE_EMPTY","Uploaded file cannot be empty");
+        }
+        String contentType = file.getContentType();
+        if(contentType == null || !ALLOWED_CONTENT_TYPES.contains(contentType.toLowerCase())){
+            throw new ApiException(HttpStatus.BAD_REQUEST,"UNSUPPORTED_FILE_TYPE","Only JPEG,JPG,PNG,Webp images and PDF receipts are allowed");
         }
         try{
             Map<?,?>uploadResult = cloudinary.uploader().upload(
@@ -42,7 +55,7 @@ public class CloudinaryStorageService {
             return urls;
         }
         for(MultipartFile file:files){
-            if(urls.isEmpty()){
+            if(file !=null && file.isEmpty()){
                 urls.add(uploadFile(file,folder));
             }
         }

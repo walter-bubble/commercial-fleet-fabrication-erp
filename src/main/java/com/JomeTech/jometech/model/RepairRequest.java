@@ -28,12 +28,12 @@ public class RepairRequest {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "client_id",nullable = false)
     private AppUser client;
 
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "assessed_by_id",nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assessed_by_id")
     private AppUser assessedBy;
 
     @Column(name = "repair_number",nullable = false,unique = true)
@@ -42,10 +42,10 @@ public class RepairRequest {
     @Column(name = "vehicle_model",nullable = false,length = 80)
     private String vehicleModel;
 
-    @Column(name = "registration_number",nullable = false,unique = true)
+    @Column(name = "registration_number",nullable = false)
     private String registrationNumber;
 
-    @Column(name = "chassis_number",unique = true)
+    @Column(name = "chassis_number")
     private String chassisNumber;
 
     @Column(name = "problem_description", nullable = false, length = 1000)
@@ -68,7 +68,7 @@ public class RepairRequest {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status",nullable = false)
-    private OrderStatus status = OrderStatus.QUOTE_REQUEST;
+    private OrderStatus status = OrderStatus.QUOTE_REQUESTED;
 
     @CreationTimestamp
     @Column(name = "created_at",nullable = false,updatable = false)

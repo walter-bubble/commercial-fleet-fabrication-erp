@@ -1,6 +1,10 @@
 package com.JomeTech.jometech.service;
 
 import com.JomeTech.jometech.dto.request.*;
+import com.JomeTech.jometech.dto.response.InventoryItemResponse;
+import com.JomeTech.jometech.dto.response.MaterialIssueResponse;
+import com.JomeTech.jometech.dto.response.PurchaseRequisitionResponse;
+import com.JomeTech.jometech.dto.response.RequisitionItemResponse;
 import com.JomeTech.jometech.enums.PaymentMethod;
 import com.JomeTech.jometech.enums.RequisitionStatus;
 import com.JomeTech.jometech.model.*;
@@ -8,8 +12,11 @@ import com.JomeTech.jometech.repository.*;
 import com.PaymentKit.config.core.PaymentRouter;
 import com.PaymentKit.config.core.PayoutRequest;
 import com.PaymentKit.config.persistence.PaymentProvider;
+import com.walter.toolkit.security_starter.audit.Auditable;
 import com.walter.toolkit.security_starter.exception.ApiException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +26,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -36,30 +44,31 @@ public class ProcurementService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     @Transactional
-    public MaterialIssue issueMaterialToJob(IssueMaterialRequest request, AppUser storesOfficer){
-        if(request.buildOrderId() == null && request.repairRequestId() == null){
-            throw new ApiException(HttpStatus.BAD_REQUEST,"JOB_REQUIRED","Specify either build order or repair order");
+    @Auditable(action = "ISSUE_MATERIAL_TO_JOB")
+    public MaterialIssueResponse issueMaterialToJob(IssueMaterialRequest request, AppUser storesOfficer) {
+        if (request.buildOrderId() == null && request.repairRequestId() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "JOB_REQUIRED", "Specify either build order or repair order");
         }
         InventoryItem item = inventoryItemRepository.findById(request.inventoryItemId())
-                .orElseThrow(()-> new ApiException(HttpStatus.NOT_FOUND,"ITEM_NOT_FOUND","Inventory item not found"));
-        if(item.getQuantityInStock().compareTo(request.quantityIssued())<0){
-            throw new ApiException(HttpStatus.BAD_REQUEST,"INSUFFICIENT_STOCK","Not enough stock for " + item.getName());
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ITEM_NOT_FOUND", "Inventory item not found"));
+        if (item.getQuantityInStock().compareTo(request.quantityIssued()) < 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INSUFFICIENT_STOCK", "Not enough stock for " + item.getName());
         }
         AppUser foreman = appUserRepository.findById(request.requestedByForemanId())
-                .orElseThrow(()-> new ApiException(HttpStatus.NOT_FOUND,"FOREMAN_NOT_FOUND","Requesting foreman is not found"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "FOREMAN_NOT_FOUND", "Requesting foreman is not found"));
 
         item.setQuantityInStock(item.getQuantityInStock().subtract(request.quantityIssued()));
         inventoryItemRepository.save(item);
 
         MaterialIssue issue = new MaterialIssue();
-        if(request.buildOrderId()!=null){
+        if (request.buildOrderId() != null) {
             BuildOrder order = buildOrderRepository.findById(request.buildOrderId())
-                    .orElseThrow(()->new ApiException(HttpStatus.NOT_FOUND,"ORDER_NOT_FOUND","Build order not found"));
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Build order not found"));
             issue.setBuildOrder(order);
         }
-        if(request.repairRequestId()!=null){
+        if (request.repairRequestId() != null) {
             RepairRequest repair = repairRequestRepository.findById(request.repairRequestId())
-                    .orElseThrow(()->new ApiException(HttpStatus.NOT_FOUND,"REPAIR_NOT_FOUND","Repair request not found"));
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REPAIR_NOT_FOUND", "Repair request not found"));
             issue.setRepairRequest(repair);
         }
         issue.setInventoryItem(item);
@@ -69,11 +78,27 @@ public class ProcurementService {
         issue.setRequestedByForeman(foreman);
         issue.setIssuedByStores(storesOfficer);
 
-        return materialIssueRepository.save(issue);
+        MaterialIssue saved = materialIssueRepository.save(issue);
+        String jobRef = (saved.getBuildOrder() != null) ? saved.getBuildOrder().getOrderNumber() : saved.getRepairRequest().getRepairNumber();
+
+        return new MaterialIssueResponse(
+                saved.getId(),
+                saved.getBuildOrder() != null ? saved.getBuildOrder().getId() : null,
+                saved.getRepairRequest() != null ? saved.getRepairRequest().getId() : null,
+                jobRef,
+                item.getName(),
+                item.getUnitOfMeasure(),
+                saved.getQuantityIssued(),
+                saved.getUnitCostAtIssue(),
+                saved.getTotalCost(),
+                foreman.getFullName(),
+                storesOfficer.getFullName(),
+                saved.getIssuedAt()
+        );
     }
 
     @Transactional
-    public PurchaseRequisition createRequisitionByStores(CreatePurchaseRequisitionRequest request,AppUser storesOfficer){
+    public PurchaseRequisitionResponse createRequisitionByStores(CreatePurchaseRequisitionRequest request,AppUser storesOfficer){
         PurchaseRequisition req = new PurchaseRequisition();
         req.setRequisitionNumber(generateUniqueRequisitionNumber());
         req.setSupplierName(request.suggestedSupplierName());
@@ -91,11 +116,12 @@ public class ProcurementService {
             req.getItems().add(line);
         }
 
-        return requisitionRepository.save(req);
+        return mapToResponse(requisitionRepository.save(req));
     }
 
     @Transactional
-    public PurchaseRequisition formulateBudgetByAccountant(UUID requisitionId, FormulatePurchaseBudgetRequest request, AppUser accountant) {
+    @Auditable(action = "CREATE_PURCHASE_REQUISITION")
+    public PurchaseRequisitionResponse formulateBudgetByAccountant(UUID requisitionId, FormulatePurchaseBudgetRequest request, AppUser accountant) {
         PurchaseRequisition req = requisitionRepository.findById(requisitionId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REQUISITION_NOT_FOUND", "Purchase requisition not found"));
 
@@ -122,11 +148,12 @@ public class ProcurementService {
         req.setBudgetedByAccountant(accountant);
         req.setStatus(RequisitionStatus.PENDING_SUPER_ADMIN_APPROVAL);
 
-        return requisitionRepository.save(req);
+        return mapToResponse(requisitionRepository.save(req));
     }
 
     @Transactional
-    public PurchaseRequisition reviewRequisitionBySuperAdmin(UUID requisitionId, AdminApprovalRequest request, AppUser superAdmin) {
+    @Auditable(action = "FORMULATE_PURCHASE_BUDGET")
+    public PurchaseRequisitionResponse reviewRequisitionBySuperAdmin(UUID requisitionId, AdminApprovalRequest request, AppUser superAdmin) {
         PurchaseRequisition req = requisitionRepository.findById(requisitionId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REQUISITION_NOT_FOUND", "Purchase requisition not found"));
 
@@ -143,51 +170,129 @@ public class ProcurementService {
             req.setRejectionReason(request.rejectionReason());
         }
 
-        return requisitionRepository.save(req);
+        return mapToResponse(requisitionRepository.save(req));
     }
 
     @Transactional
-    public PurchaseRequisition disburseRequisitionFunds(UUID requisitionId, PaymentMethod method, String manualRef, AppUser accountant) {
+    @Auditable(action = "APPROVE_PURCHASE_REQUISITION")
+    public PurchaseRequisitionResponse disburseRequisitionFunds(UUID requisitionId, PaymentMethod method, String manualRef, AppUser accountant) {
         PurchaseRequisition req = requisitionRepository.findById(requisitionId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REQUISITION_NOT_FOUND", "Purchase requisition not found"));
 
-        // STRICT HARD-BLOCK: Never allow disbursement without Super Admin approval
         if (req.getStatus() != RequisitionStatus.APPROVED || req.getApprovedBySuperAdmin() == null) {
-            throw new ApiException(
-                    HttpStatus.FORBIDDEN,
-                    "SUPER_ADMIN_APPROVAL_REQUIRED",
-                    "Unauthorized disbursement: Super Admin approval is mandatory before releasing funds"
-            );
+            throw new ApiException(HttpStatus.FORBIDDEN, "SUPER_ADMIN_APPROVAL_REQUIRED", "Unauthorized disbursement: Super Admin approval is mandatory before releasing funds");
         }
 
         if (method == PaymentMethod.MPESA) {
+            String uniqueRef = req.getRequisitionNumber() + "-" + System.currentTimeMillis();
             PayoutRequest payout = new PayoutRequest(
                     PaymentProvider.MPESA,
-                    req.getRequisitionNumber(),
+                    uniqueRef,
                     req.getTotalBudgetAmount(),
                     "KES",
                     req.getSupplierPhoneOrPaybill(),
-                    "JOME-TECH Procurement Payout: " + req.getRequisitionNumber()
+                    "Procurement Payout: " + req.getRequisitionNumber()
             );
             var response = paymentRouter.payout(payout);
             req.setDisbursementReference(response.referenceId());
         } else {
             if (manualRef == null || manualRef.isBlank()) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "REFERENCE_REQUIRED", "Payment reference is required for non-M-Pesa disbursements");
+                throw new ApiException(HttpStatus.BAD_REQUEST, "REFERENCE_REQUIRED", "Paybill/EFT/Cash transaction reference is required");
             }
             req.setDisbursementReference(manualRef.trim());
         }
-
         req.setPaymentMethod(method);
         req.setDisbursedByAccountant(accountant);
         req.setDisbursedAt(Instant.now());
         req.setStatus(RequisitionStatus.DISBURSED);
-
-        return requisitionRepository.save(req);
+        return mapToResponse(requisitionRepository.save(req));
     }
 
     @Transactional
-    public PurchaseRequisition receiveStockIntoStore(UUID requisitionId) {
+    @Auditable(action = "CREATE_INVENTORY_ITEM")
+    public InventoryItemResponse createInventoryItem(CreateInventoryItemRequest request) {
+        if (inventoryItemRepository.existsByItemCodeIgnoreCase(request.itemCode().trim())) {
+            throw new ApiException(HttpStatus.CONFLICT, "ITEM_CODE_EXISTS", "Inventory item code already exists");
+        }
+        if (inventoryItemRepository.existsByNameIgnoreCase(request.name().trim())) {
+            throw new ApiException(HttpStatus.CONFLICT, "ITEM_NAME_EXISTS", "Inventory item name already exists");
+        }
+
+        InventoryItem item = new InventoryItem();
+        item.setItemCode(request.itemCode().trim().toUpperCase());
+        item.setName(request.name().trim());
+        item.setCategory(request.category().trim());
+        item.setUnitOfMeasure(request.unitOfMeasure().trim());
+        item.setQuantityInStock(request.initialQuantity());
+        item.setReorderLevel(request.reorderLevel());
+        item.setUnitCost(request.unitCost());
+
+        return mapInventoryToResponse(inventoryItemRepository.save(item));
+    }
+
+    // [ADDED] List all store items (accessible to Foreman, Stores, Accountant, Super Admin)
+    @Transactional(readOnly = true)
+    public List<InventoryItemResponse> getAllInventoryItems() {
+        return inventoryItemRepository.findAllByOrderByNameAsc()
+                .stream()
+                .map(this::mapInventoryToResponse)
+                .toList();
+    }
+
+    // [ADDED] Get single inventory item detail
+    @Transactional(readOnly = true)
+    public InventoryItemResponse getInventoryItemById(UUID itemId) {
+        InventoryItem item = inventoryItemRepository.findById(itemId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ITEM_NOT_FOUND", "Inventory item not found"));
+        return mapInventoryToResponse(item);
+    }
+
+    // [ADDED] List low-stock items mapped to DTO
+    @Transactional(readOnly = true)
+    public List<InventoryItemResponse> getLowStockInventoryItems() {
+        return inventoryItemRepository.findLowStockItems()
+                .stream()
+                .map(this::mapInventoryToResponse)
+                .toList();
+    }
+
+    // [ADDED] Paginated purchase requisitions with optional status filter
+    @Transactional(readOnly = true)
+    public Page<PurchaseRequisitionResponse> getRequisitions(RequisitionStatus status, Pageable pageable) {
+        Page<PurchaseRequisition> page = (status != null)
+                ? requisitionRepository.findByStatus(status, pageable)
+                : requisitionRepository.findAll(pageable);
+        return page.map(this::mapToResponse);
+    }
+
+    // [ADDED] Single purchase requisition detail
+    @Transactional(readOnly = true)
+    public PurchaseRequisitionResponse getRequisitionById(UUID requisitionId) {
+        PurchaseRequisition req = requisitionRepository.findById(requisitionId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REQUISITION_NOT_FOUND", "Purchase requisition not found"));
+        return mapToResponse(req);
+    }
+
+    // [ADDED] InventoryItem entity-to-DTO mapper
+    public InventoryItemResponse mapInventoryToResponse(InventoryItem i) {
+        boolean isLowStock = i.getQuantityInStock().compareTo(i.getReorderLevel()) <= 0;
+        return new InventoryItemResponse(
+                i.getId(),
+                i.getItemCode(),
+                i.getName(),
+                i.getCategory(),
+                i.getUnitOfMeasure(),
+                i.getQuantityInStock(),
+                i.getReorderLevel(),
+                i.getUnitCost(),
+                isLowStock,
+                i.getUpdatedAt()
+        );
+    }
+
+    @Transactional
+    @Auditable(action = "RECEIVE_STOCK")
+    public PurchaseRequisitionResponse receiveStockIntoStore(UUID requisitionId) {
         PurchaseRequisition req = requisitionRepository.findById(requisitionId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REQUISITION_NOT_FOUND", "Purchase requisition not found"));
 
@@ -203,7 +308,39 @@ public class ProcurementService {
         }
         req.setStatus(RequisitionStatus.RECEIVED_IN_STOCK);
         req.setReceivedInStockAt(Instant.now());
-        return requisitionRepository.save(req);
+        return mapToResponse(requisitionRepository.save(req));
+    }
+
+    public PurchaseRequisitionResponse mapToResponse(PurchaseRequisition r) {
+        List itemResponses = r.getItems().stream()
+                .map(i -> new RequisitionItemResponse(
+                        i.getId(),
+                        i.getInventoryItem().getId(),
+                        i.getInventoryItem().getName(),
+                        i.getInventoryItem().getUnitOfMeasure(),
+                        i.getRequestedQuantity(),
+                        i.getQuotedUnitPrice(),
+                        i.getLineTotal()
+                ))
+                .toList();
+        return new PurchaseRequisitionResponse(
+                r.getId(),
+                r.getRequisitionNumber(),
+                r.getSupplierName(),
+                r.getSupplierPhoneOrPaybill(),
+                r.getTotalBudgetAmount(),
+                r.getStatus().name(),
+                r.getPaymentMethod() != null ? r.getPaymentMethod().name() : null,
+                r.getDisbursementReference(),
+                r.getRejectionReason(),
+                r.getRequestedByStores() != null ? r.getRequestedByStores().getFullName() : null,
+                r.getBudgetedByAccountant() != null ? r.getBudgetedByAccountant().getFullName() : null,
+                r.getApprovedBySuperAdmin() != null ? r.getApprovedBySuperAdmin().getFullName() : null,
+                itemResponses,
+                r.getCreatedAt(),
+                r.getApprovedAt(),
+                r.getDisbursedAt()
+        );
     }
     private String generateUniqueRequisitionNumber() {
         String datePart = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);

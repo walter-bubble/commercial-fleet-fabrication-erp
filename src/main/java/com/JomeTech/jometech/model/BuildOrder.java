@@ -30,27 +30,27 @@ public class BuildOrder {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "client_id",nullable = false)
     private AppUser client;
 
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "chassis_model_id")
     private ChassisModel chassisModel;
 
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "body_type_id",nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "body_type_id")
     private BodyType bodyType;
 
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "ready_made_body_id",nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ready_made_body_id")
     private ReadyMadeBody readyMadeBody;
 
     @OneToMany(mappedBy = "buildOrder",cascade = CascadeType.ALL,orphanRemoval = true)
     private List<OrderAddon>addons = new ArrayList<>();
 
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "quoted_by_sales_id",nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "quoted_by_sales_id")
     private AppUser quotedBySales;
 
     @Column(name = "order_number",nullable = false,unique = true)
@@ -60,19 +60,19 @@ public class BuildOrder {
     @Column(name = "order_type",nullable = false)
     private OrderType orderType;
 
-    @Column(name = "custom_vehicle_model",nullable = false)
+    @Column(name = "custom_vehicle_model")
     private String customVehicleModel;
 
-    @Column(name = "registration_number",nullable = false,unique = true)
+    @Column(name = "registration_number")
     private String registrationNumber;
 
-    @Column(name = "chassis_number",nullable = false,unique = true)
+    @Column(name = "chassis_number")
     private String chassisNumber;
 
-    @Column(name = "dimensions", nullable = false)
+    @Column(name = "dimensions")
     private String dimensions;
 
-    @Column(name = "steel_gauge",nullable = false)
+    @Column(name = "steel_gauge")
     private String steelGauge;
 
     @Column(name = "body_color",nullable = false)
@@ -81,7 +81,7 @@ public class BuildOrder {
     @Column(name = "cabin_color")
     private String cabinColor;
 
-    @Column(name = "total_quoted_amount",nullable = false)
+    @Column(name = "total_quoted_amount")
     private BigDecimal totalQuotedAmount;
 
     @Enumerated(EnumType.STRING)

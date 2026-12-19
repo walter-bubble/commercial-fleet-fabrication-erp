@@ -1,11 +1,18 @@
 package com.JomeTech.jometech.service;
 
 import com.JomeTech.jometech.dto.request.*;
+import com.JomeTech.jometech.dto.response.BuildMilestoneResponse;
+import com.JomeTech.jometech.dto.response.BuildOrderResponse;
+import com.JomeTech.jometech.dto.response.OrderAddonResponse;
+import com.JomeTech.jometech.dto.response.PaymentMilestoneResponse;
 import com.JomeTech.jometech.enums.*;
 import com.JomeTech.jometech.model.*;
 import com.JomeTech.jometech.repository.*;
+import com.walter.toolkit.security_starter.audit.Auditable;
 import com.walter.toolkit.security_starter.exception.ApiException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,11 +38,13 @@ public class BuildOrderService {
     private final OrderPaymentMilestoneRepository paymentMilestoneRepository;
     private final BuildMilestoneRepository buildMilestoneRepository;
     private final CloudinaryStorageService cloudinaryStorageService;
+    private final PaymentProcessingService paymentProcessingService;
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
     @Transactional
-    public BuildOrder createClientOrder(CreateBuildOrderRequest request, AppUser client) {
+    @Auditable(action = "CREATE_BUILD_ORDER")
+    public BuildOrderResponse createClientOrder(CreateBuildOrderRequest request, AppUser client) {
         boolean hasReg = request.registrationNumber() != null && !request.registrationNumber().isBlank();
         boolean hasChassis = request.chassisNumber() != null && !request.chassisNumber().isBlank();
         if (!hasReg && !hasChassis) {
@@ -102,13 +111,17 @@ public class BuildOrderService {
             }
         }
         order.setStatus(OrderStatus.QUOTE_REQUESTED);
-        return buildOrderRepository.save(order);
+        return mapToResponse(buildOrderRepository.save(order));
     }
 
     @Transactional
-    public BuildOrder quoteOrderAndGenerateMilestones(UUID orderId, QuoteOrderRequest request, AppUser salesAdmin) {
+    @Auditable(action = "QUOTE_BUILD_ORDER")
+    public BuildOrderResponse quoteOrderAndGenerateMilestones(UUID orderId, QuoteOrderRequest request, AppUser salesAdmin) {
         BuildOrder order = buildOrderRepository.findById(orderId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Build order not found"));
+        if(order.getStatus()!=OrderStatus.QUOTE_REQUESTED){
+            throw new ApiException(HttpStatus.BAD_REQUEST,"INVALID_ORDER_STATUS","Only orders in QUOTE_REQUESTED state can be quoted");
+        }
         int totalPercentage = request.milestones().stream()
                 .mapToInt(MilestonePlanItem::percentage)
                 .sum();
@@ -133,15 +146,22 @@ public class BuildOrderService {
             milestone.setPaymentStatus(PaymentStatus.PENDING);
             paymentMilestoneRepository.save(milestone);
         }
-        return savedOrder;
+        return mapToResponse(savedOrder);
     }
 
     @Transactional
-    public BuildMilestone advanceFabricationStage(UUID orderId, AdvanceStageRequest request, List<MultipartFile> progressPhotos, AppUser foreman) {
+    @Auditable(action = "ADVANCED_FABRICATION_STAGE")
+    public BuildMilestoneResponse advanceFabricationStage(UUID orderId, AdvanceStageRequest request, List<MultipartFile> progressPhotos, AppUser foreman) {
         BuildOrder order = buildOrderRepository.findById(orderId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Build order not found"));
+        if(order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.DELIVERED){
+            throw new ApiException(HttpStatus.BAD_REQUEST,"ORDER_CLOSED","Can't update stages on a cancelled or delivered order");
+        }
         if (order.getStatus() == OrderStatus.QUOTE_REQUESTED || order.getStatus() == OrderStatus.AWAITING_DEPOSIT) {
             throw new ApiException(HttpStatus.FORBIDDEN, "DEPOSIT_NOT_PAID", "Can't start fabrication until client's initial deposit is confirmed");
+        }
+        if(order.getCurrentStage() != null && request.nextStage().ordinal() <= order.getCurrentStage().ordinal()){
+            throw new ApiException(HttpStatus.BAD_REQUEST,"INVALID_STAGE_TRANSITION","Next stage must strictly follow current stage: " +order.getCurrentStage().name());
         }
         List<String> photoUrls = cloudinaryStorageService.uploadMultipleFiles(progressPhotos, "progress/" + order.getOrderNumber());
         BuildMilestone milestone = new BuildMilestone();
@@ -163,7 +183,146 @@ public class BuildOrderService {
             order.setStatus(OrderStatus.IN_PROGRESS);
         }
         buildOrderRepository.save(order);
-        return buildMilestoneRepository.save(milestone);
+        BuildMilestone savedMilestone = buildMilestoneRepository.save(milestone);
+        return new BuildMilestoneResponse(
+                savedMilestone.getId(),
+                order.getId(),
+                savedMilestone.getStage().name(),
+                savedMilestone.getForemanNotes(),
+                savedMilestone.getProgressPhotoUrls(),
+                foreman.getFullName(),
+                savedMilestone.getCompletedAt()
+        );
+    }
+
+    @Transactional
+    @Auditable(action = "DELIVER_ORDER")
+    public BuildOrderResponse markOrderDelivered(UUID orderId) {
+        BuildOrder order = buildOrderRepository.findById(orderId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Build order not found"));
+        if (order.getStatus() != OrderStatus.READY_FOR_RELEASE) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "NOT_READY_FOR_RELEASE", "Order must be in READY_FOR_RELEASE state (100% paid) before delivery");
+        }
+        order.setStatus(OrderStatus.DELIVERED);
+        if (order.getReadyMadeBody() != null) {
+            order.getReadyMadeBody().setStatus(ReadyMadeBodyStatus.SOLD);
+        }
+        return mapToResponse(buildOrderRepository.save(order));
+    }
+
+    @Transactional
+    @Auditable(action = "CANCEL_ORDER")
+    public BuildOrderResponse cancelOrder(UUID orderId, AppUser requester) {
+        BuildOrder order = buildOrderRepository.findById(orderId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Build order not found"));
+        if ("CLIENT".equals(requester.getRole()) && !order.getClient().getId().equals(requester.getId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "You can only cancel your own orders");
+        }
+        if (order.getStatus() == OrderStatus.IN_PROGRESS || order.getStatus() == OrderStatus.DELIVERED) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "CANNOT_CANCEL", "Orders already in fabrication or delivered cannot be cancelled");
+        }
+        order.setStatus(OrderStatus.CANCELLED);
+        if (order.getReadyMadeBody() != null && order.getReadyMadeBody().getStatus() == ReadyMadeBodyStatus.RESERVED) {
+            order.getReadyMadeBody().setStatus(ReadyMadeBodyStatus.AVAILABLE);
+        }
+        return mapToResponse(buildOrderRepository.save(order));
+    }
+
+    @Transactional(readOnly = true)
+    public List<BuildOrderResponse> getClientOrders(AppUser client) {
+        return buildOrderRepository.findByClientIdOrderByCreatedAtDesc(client.getId())
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<BuildOrderResponse> getAllOrders(OrderStatus status, Pageable pageable) {
+        Page<BuildOrder> orderPage = (status != null)
+                ? buildOrderRepository.findByStatus(status, pageable)
+                : buildOrderRepository.findAll(pageable);
+        return orderPage.map(this::mapToResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public BuildOrderResponse getOrderById(UUID orderId, AppUser currentUser) {
+        BuildOrder order = findOrderWithOwnershipCheck(orderId, currentUser);
+        return mapToResponse(order);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PaymentMilestoneResponse> getOrderMilestones(UUID orderId, AppUser currentUser) {
+        findOrderWithOwnershipCheck(orderId, currentUser);
+        return paymentMilestoneRepository.findByBuildOrderIdOrderByCreatedAtAsc(orderId)
+                .stream()
+                .map(paymentProcessingService::mapToResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<BuildMilestoneResponse> getOrderStageHistory(UUID orderId, AppUser currentUser) {
+        findOrderWithOwnershipCheck(orderId, currentUser);
+        return buildMilestoneRepository.findByBuildOrderIdOrderByCompletedAtAsc(orderId)
+                .stream()
+                .map(m -> new BuildMilestoneResponse(
+                        m.getId(),
+                        orderId,
+                        m.getStage().name(),
+                        m.getForemanNotes(),
+                        m.getProgressPhotoUrls(),
+                        m.getUpdatedBy().getFullName(),
+                        m.getCompletedAt()
+                ))
+                .toList();
+    }
+
+    private BuildOrder findOrderWithOwnershipCheck(UUID orderId, AppUser currentUser) {
+        BuildOrder order = buildOrderRepository.findById(orderId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Build order not found"));
+        if (currentUser.getRoles().contains("CLIENT") && !order.getClient().getId().equals(currentUser.getId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "You are not authorized to access this order");
+        }
+        return order;
+    }
+
+
+    public BuildOrderResponse mapToResponse(BuildOrder o) {
+        String vehicleModel = (o.getChassisModel() != null) ? o.getChassisModel().getModelName() : o.getCustomVehicleModel();
+        String bodyTypeName = (o.getBodyType() != null) ? o.getBodyType().getName() : null;
+        List addonResponses = o.getAddons().stream()
+                .map(a -> new OrderAddonResponse(
+                        a.getId(),
+                        a.getAddonOption().getId(),
+                        a.getAddonOption().getName(),
+                        a.getQuantity(),
+                        a.getLockedUnitPrice(),
+                        a.getLockedUnitPrice().multiply(BigDecimal.valueOf(a.getQuantity()))
+                ))
+                .toList();
+        return new BuildOrderResponse(
+                o.getId(),
+                o.getOrderNumber(),
+                o.getClient().getId(),
+                o.getClient().getFullName(),
+                o.getOrderType().name(),
+                vehicleModel,
+                o.getRegistrationNumber(),
+                o.getChassisNumber(),
+                bodyTypeName,
+                o.getReadyMadeBody() != null ? o.getReadyMadeBody().getId() : null,
+                o.getDimensions(),
+                o.getSteelGauge(),
+                o.getBodyColor(),
+                o.getCabinColor(),
+                o.getAxleConfiguration() != null ? o.getAxleConfiguration().name() : null,
+                o.getAxleConfigurationNotes(),
+                o.getTotalQuotedAmount(),
+                o.getStatus().name(),
+                o.getCurrentStage() != null ? o.getCurrentStage().name() : null,
+                addonResponses,
+                o.getCreatedAt(),
+                o.getUpdatedAt()
+        );
     }
 
     private String generateUniqueOrderNumber(OrderType orderType) {

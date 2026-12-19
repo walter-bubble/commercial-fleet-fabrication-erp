@@ -28,7 +28,7 @@ public class PurchaseRequisition {
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "requested_by_stores_id")
+    @JoinColumn(name = "requested_by_stores_id",nullable = false)
     private AppUser requestedByStores;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -46,10 +46,10 @@ public class PurchaseRequisition {
     @OneToMany(mappedBy = "purchaseRequisition",cascade = CascadeType.ALL,orphanRemoval = true)
     private List<RequisitionItem>items = new ArrayList<>();
 
-    @Column(name = "requisition_number",nullable = false,unique = true)
+    @Column(name = "requisition_number",unique = true,nullable = false)
     private String requisitionNumber;
 
-    @Column(name = "supplier_name", nullable = false)
+    @Column(name = "supplier_name")
     private String supplierName;
 
     @Column(name = "supplier_phone_or_paybill")
@@ -59,21 +59,21 @@ public class PurchaseRequisition {
     private BigDecimal totalBudgetAmount = BigDecimal.ZERO;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "requisition_status",nullable = false)
+    @Column(name = "requisition_status")
     private RequisitionStatus status = RequisitionStatus.DRAFT;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "disbursement_method",nullable = false)
+    @Column(name = "disbursement_method")
     private PaymentMethod paymentMethod;
 
     @Column(name = "disbursement_reference")
     private String disbursementReference;
 
-    @Column(name = "rejection_reason",length = 100)
+    @Column(name = "rejection_reason",length = 500)
     private String rejectionReason;
 
     @CreationTimestamp
-    @Column(name = "created_at",nullable = false,updatable = false)
+    @Column(name = "created_at",updatable = false)
     private Instant createdAt;
 
     @Column(name = "approved_at")
