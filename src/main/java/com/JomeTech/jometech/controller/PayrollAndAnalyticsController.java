@@ -1,8 +1,6 @@
 package com.JomeTech.jometech.controller;
 
-import com.JomeTech.jometech.dto.request.AdminApprovalRequest;
-import com.JomeTech.jometech.dto.request.CreatePayrollBatchRequest;
-import com.JomeTech.jometech.dto.request.DirectJobExpenseRequest;
+import com.JomeTech.jometech.dto.request.*;
 import com.JomeTech.jometech.dto.response.*;
 import com.JomeTech.jometech.enums.PayrollStatus;
 import com.JomeTech.jometech.model.AppUser;
@@ -54,8 +52,9 @@ public class PayrollAndAnalyticsController {
             @RequestParam(required = false) PayrollStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-
-        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), 100);
+        PageRequest pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
         return ResponseEntity.ok(ApiResponse.success("Payroll batches retrieved", payrollService.getPayrollBatches(status, pageable)));
     }
 
@@ -104,6 +103,20 @@ public class PayrollAndAnalyticsController {
                 .body(ApiResponse.success("Direct job expense recorded", directExpenseService.recordDirectJobExpense(request, receiptFile, accountant)));
     }
 
+    @PatchMapping("/direct-expenses/{expenseId}/approve")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<DirectJobExpenseResponse>> reviewDirectJobExpense(
+            @PathVariable UUID expenseId,
+            @Valid @RequestBody AdminApprovalRequest request,
+            @AuthenticationPrincipal CustomUserDetails principal) {
+
+        AppUser superAdmin = currentUserProvider.getCurrentUser(principal);
+        return ResponseEntity.ok(ApiResponse.success(
+                "Direct job expense approval status updated",
+                directExpenseService.reviewExpenseBySuperAdmin(expenseId, request, superAdmin)
+        ));
+    }
+
     @GetMapping("/analytics/orders/{orderId}/margin")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<JobProfitMarginResponse>> getOrderProfitMargin(@PathVariable UUID orderId) {
@@ -120,5 +133,24 @@ public class PayrollAndAnalyticsController {
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<WorkshopFinancialSummaryResponse>> getWorkshopSummary() {
         return ResponseEntity.ok(ApiResponse.success("Workshop financial summary retrieved", profitMarginService.getWorkshopFinancialSummary()));
+    }
+    @PatchMapping("/payroll/items/{itemId}/mark-failed")
+    @PreAuthorize("hasRole('ACCOUNTANT')")
+    public ResponseEntity<ApiResponse<PayrollBatchResponse>> markPayrollItemFailed(
+            @PathVariable UUID itemId,
+            @Valid @RequestBody MarkPayoutFailedRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Payroll item marked as failed after M-Pesa portal verification",
+                payrollService.markPayrollItemFailed(itemId, request)));
+    }
+
+    @PatchMapping("/payroll/items/{itemId}/confirm-paid")
+    @PreAuthorize("hasRole('ACCOUNTANT')")
+    public ResponseEntity<ApiResponse<PayrollBatchResponse>> confirmPayrollItemPaid(
+            @PathVariable UUID itemId,
+            @Valid @RequestBody ConfirmPayoutPaidRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Payroll item confirmed as paid",
+                payrollService.confirmPayrollItemPaid(itemId, request)));
     }
 }

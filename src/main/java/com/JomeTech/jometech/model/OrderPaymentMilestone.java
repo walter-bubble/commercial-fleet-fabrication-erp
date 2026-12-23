@@ -60,6 +60,10 @@ public class OrderPaymentMilestone {
     @Column(name = "eft_slip_url")
     private String eftSlipUrl;
 
+    @Column(name = "processing_started_at")
+    private Instant processingStartedAt;
+
+
     @Column(name = "paid_at")
     private Instant paidAt;
 

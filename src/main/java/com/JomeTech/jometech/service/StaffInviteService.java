@@ -47,7 +47,7 @@ public class StaffInviteService {
         invite.setExpiresAt(Instant.now().plus(48, ChronoUnit.HOURS));
         invite.setCreatedBy(superAdmin);
 
-        StaffInviteCode saved = inviteCodeRepository.save(invite);
+        StaffInviteCode saved = inviteCodeRepository.saveAndFlush(invite);
         return mapToResponse(saved);
     }
     public StaffInviteResponse mapToResponse(StaffInviteCode i) {

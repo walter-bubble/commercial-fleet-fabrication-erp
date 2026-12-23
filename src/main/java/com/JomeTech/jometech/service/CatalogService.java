@@ -77,7 +77,7 @@ public class CatalogService {
         bodyType.setDescription(request.description());
         bodyType.setBasePrice(request.basePrice());
         bodyType.setSamplePhotosUrls(cloudinaryStorageService.uploadMultipleFiles(photos, "body-types"));
-        return toBodyTypeResponse(bodyTypeRepository.save(bodyType));
+        return toBodyTypeResponse(bodyTypeRepository.saveAndFlush(bodyType));
     }
 
     @Transactional(readOnly = true)

@@ -1,5 +1,6 @@
 package com.JomeTech.jometech.model;
 
+import com.JomeTech.jometech.enums.ExpenseStatus;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -47,6 +48,13 @@ public class DirectJobExpense {
 
     @Column(name = "receipt_url")
     private String receiptUrl;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    private ExpenseStatus status = ExpenseStatus.PENDING_SUPER_ADMIN_APPROVAL;
+
+    @Column(name = "rejection_reason", length = 300)
+    private String rejectionReason;
 
     @CreationTimestamp
     @Column(name = "created_at",nullable = false,updatable = false)

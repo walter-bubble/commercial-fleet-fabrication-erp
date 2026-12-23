@@ -17,6 +17,7 @@ import com.PaymentKit.config.core.ChargeRequest;
 import com.PaymentKit.config.core.PaymentEvent;
 import com.PaymentKit.config.core.PaymentRouter;
 import com.PaymentKit.config.persistence.PaymentProvider;
+import com.PaymentKit.config.persistence.TransactionStatus;
 import com.walter.toolkit.security_starter.audit.Auditable;
 import com.walter.toolkit.security_starter.exception.ApiException;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 @Service
@@ -49,6 +51,13 @@ public class PaymentProcessingService {
         if (milestone.getPaymentStatus() == PaymentStatus.PAID) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "ALREADY_PAID", "This milestone has already been paid");
         }
+        if (milestone.getPaymentStatus() == PaymentStatus.PROCESSING) {
+            boolean isStale = milestone.getProcessingStartedAt() != null
+                    && milestone.getProcessingStartedAt().isBefore(Instant.now().minus(5, ChronoUnit.MINUTES));
+            if (!isStale) {
+                throw new ApiException(HttpStatus.CONFLICT, "PAYMENT_IN_PROGRESS", "An M-Pesa prompt is already active for this milestone. Please wait 5 minutes before retrying.");
+            }
+        }
 
         BigDecimal balanceDue = milestone.getAmountDue().subtract(milestone.getAmountPaid());
         if (balanceDue.compareTo(BigDecimal.ZERO) <= 0) {
@@ -68,6 +77,8 @@ public class PaymentProcessingService {
 
         var chargeResponse = paymentRouter.charge(chargeRequest);
         milestone.setPaymentMethod(PaymentMethod.MPESA);
+        milestone.setPaymentStatus(PaymentStatus.PROCESSING);
+        milestone.setProcessingStartedAt(Instant.now());
         milestone.setTransactionReference(chargeResponse.referenceId());
 
         return mapToResponse(milestoneRepository.save(milestone));
@@ -80,19 +91,26 @@ public class PaymentProcessingService {
             return;
         }
         milestoneRepository.findByTransactionReference(event.referenceId()).ifPresent(milestone -> {
-            if ("SUCCESS".equalsIgnoreCase(event.status().name())) {
+            if (milestone.getPaymentStatus() == PaymentStatus.PAID) {
+                return;
+            }
+            if (event.status() == TransactionStatus.COMPLETED) {
                 BigDecimal reportedAmount = (event.amount() != null) ? event.amount() : milestone.getAmountDue();
                 BigDecimal newTotalPaid = milestone.getAmountPaid().add(reportedAmount);
                 milestone.setAmountPaid(newTotalPaid);
+                milestone.setProcessingStartedAt(null);
 
                 if (newTotalPaid.compareTo(milestone.getAmountDue()) >= 0) {
                     milestone.setPaymentStatus(PaymentStatus.PAID);
                     milestone.setPaidAt(Instant.now());
+                } else {
+                    milestone.setPaymentStatus(PaymentStatus.PENDING);
                 }
                 milestoneRepository.save(milestone);
                 refreshJobStatusAfterPayment(milestone);
-            } else if ("FAILED".equalsIgnoreCase(event.status().name())) {
+            } else if (event.status() == TransactionStatus.FAILED) {
                 milestone.setPaymentStatus(PaymentStatus.FAILED);
+                milestone.setProcessingStartedAt(null);
                 milestoneRepository.save(milestone);
             }
         });
@@ -121,6 +139,10 @@ public class PaymentProcessingService {
     public PaymentMilestoneResponse verifyBankEftPayment(UUID milestoneId, VerifyEftPaymentRequest request, AppUser accountant) {
         OrderPaymentMilestone milestone = milestoneRepository.findById(milestoneId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "MILESTONE_NOT_FOUND", "Payment milestone not found"));
+
+        if (milestone.getPaymentStatus() != PaymentStatus.PENDING_VERIFICATION) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "NOT_PENDING_VERIFICATION", "Only milestones in PENDING_VERIFICATION state can be verified");
+        }
 
         if (Boolean.TRUE.equals(request.approved())) {
             BigDecimal verified = (request.verifiedAmount() != null) ? request.verifiedAmount() : milestone.getAmountDue();

@@ -15,10 +15,8 @@ public record DirectJobExpenseRequest(
         @NotBlank
         String description,
 
-        @NotNull @Positive
-        BigDecimal amount,
-
         @NotNull
-        UUID approvedBySuperAdminId
+        @Positive
+        BigDecimal amount
 ) {
 }

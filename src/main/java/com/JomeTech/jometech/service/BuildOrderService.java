@@ -58,11 +58,12 @@ public class BuildOrderService {
             ChassisModel model = chassisModelRepository.findById(request.chassisModelId())
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "CHASSIS_NOT_FOUND", "Selected chassis model not found"));
             order.setChassisModel(model);
-        } else if (request.customVehicleModel() != null && request.customVehicleModel().isBlank()) {
+        } else if (request.customVehicleModel() != null && !request.customVehicleModel().isBlank()) { // [CHANGED] Added !
             order.setCustomVehicleModel(request.customVehicleModel().trim());
         } else {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VEHICLE_MODEL_REQUIRED", "Select a chassis model or specify a custom vehicle model");
         }
+
         order.setRegistrationNumber(hasReg ? request.registrationNumber().toUpperCase().trim() : null);
         order.setChassisNumber(hasChassis ? request.chassisNumber().toUpperCase().trim() : null);
         order.setBodyColor(request.bodyColor().trim());
@@ -160,8 +161,19 @@ public class BuildOrderService {
         if (order.getStatus() == OrderStatus.QUOTE_REQUESTED || order.getStatus() == OrderStatus.AWAITING_DEPOSIT) {
             throw new ApiException(HttpStatus.FORBIDDEN, "DEPOSIT_NOT_PAID", "Can't start fabrication until client's initial deposit is confirmed");
         }
-        if(order.getCurrentStage() != null && request.nextStage().ordinal() <= order.getCurrentStage().ordinal()){
-            throw new ApiException(HttpStatus.BAD_REQUEST,"INVALID_STAGE_TRANSITION","Next stage must strictly follow current stage: " +order.getCurrentStage().name());
+        if (order.getCurrentStage() == FabricationStage.READY_FOR_PICKUP) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "FINAL_STAGE_REACHED", "Order has already reached the final fabrication stage");
+        }
+        FabricationStage expectedNext = (order.getCurrentStage() == null)
+                ? FabricationStage.CHASSIS_INTAKE
+                : FabricationStage.values()[order.getCurrentStage().ordinal() + 1];
+
+        if (request.nextStage() != expectedNext) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_STAGE_SEQUENCE",
+                    "Stages cannot be skipped or reversed. Expected next stage: " + expectedNext.name()
+            );
         }
         List<String> photoUrls = cloudinaryStorageService.uploadMultipleFiles(progressPhotos, "progress/" + order.getOrderNumber());
         BuildMilestone milestone = new BuildMilestone();
@@ -215,11 +227,11 @@ public class BuildOrderService {
     public BuildOrderResponse cancelOrder(UUID orderId, AppUser requester) {
         BuildOrder order = buildOrderRepository.findById(orderId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Build order not found"));
-        if ("CLIENT".equals(requester.getRole()) && !order.getClient().getId().equals(requester.getId())) {
+        if (requester.getRoles().contains("CLIENT") && !order.getClient().getId().equals(requester.getId())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "You can only cancel your own orders");
         }
-        if (order.getStatus() == OrderStatus.IN_PROGRESS || order.getStatus() == OrderStatus.DELIVERED) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "CANNOT_CANCEL", "Orders already in fabrication or delivered cannot be cancelled");
+        if (order.getStatus() != OrderStatus.QUOTE_REQUESTED && order.getStatus() != OrderStatus.AWAITING_DEPOSIT) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "CANNOT_CANCEL_PAID_ORDER", "Orders with confirmed deposits or active fabrication cannot be cancelled directly");
         }
         order.setStatus(OrderStatus.CANCELLED);
         if (order.getReadyMadeBody() != null && order.getReadyMadeBody().getStatus() == ReadyMadeBodyStatus.RESERVED) {

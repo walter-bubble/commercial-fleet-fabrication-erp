@@ -6,6 +6,8 @@ public enum RequisitionStatus {
     PENDING_SUPER_ADMIN_APPROVAL,
     APPROVED,
     REJECTED,
+    PROCESSING,
+    FAILED,
     DISBURSED,
     RECEIVED_IN_STOCK
 }

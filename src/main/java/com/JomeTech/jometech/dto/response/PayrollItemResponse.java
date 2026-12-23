@@ -1,6 +1,7 @@
 package com.JomeTech.jometech.dto.response;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 public record PayrollItemResponse(
@@ -16,6 +17,8 @@ public record PayrollItemResponse(
         BigDecimal deductions,
         BigDecimal netPay,
         String payoutStatus,
-        String mpesaTransactionRef
+        String mpesaTransactionRef,
+        String failureReason,
+        Instant processingStartedAt
 ) {
 }

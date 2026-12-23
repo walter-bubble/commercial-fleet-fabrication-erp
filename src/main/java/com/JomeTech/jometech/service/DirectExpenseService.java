@@ -1,8 +1,10 @@
 package com.JomeTech.jometech.service;
 
+import com.JomeTech.jometech.dto.request.AdminApprovalRequest;
 import com.JomeTech.jometech.dto.request.DirectJobExpenseRequest;
 import com.JomeTech.jometech.dto.response.DirectJobExpenseResponse;
 import com.JomeTech.jometech.dto.response.PaymentMilestoneResponse;
+import com.JomeTech.jometech.enums.ExpenseStatus;
 import com.JomeTech.jometech.enums.PaymentStatus;
 import com.JomeTech.jometech.model.AppUser;
 import com.JomeTech.jometech.model.BuildOrder;
@@ -18,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -38,6 +41,25 @@ public class DirectExpenseService {
                 .map(paymentProcessingService::mapToResponse)
                 .toList();
     }
+    @Transactional
+    @Auditable(action = "APPROVE_DIRECT_JOB_EXPENSE")
+    public DirectJobExpenseResponse reviewExpenseBySuperAdmin(UUID expenseId, AdminApprovalRequest request, AppUser superAdmin) {
+        DirectJobExpense expense = directJobExpenseRepository.findById(expenseId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "EXPENSE_NOT_FOUND", "Direct job expense not found"));
+
+        if (expense.getStatus() != ExpenseStatus.PENDING_SUPER_ADMIN_APPROVAL) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_STATE", "Expense is not pending Super Admin approval");
+        }
+
+        if (Boolean.TRUE.equals(request.approved())) {
+            expense.setStatus(ExpenseStatus.APPROVED);
+            expense.setApprovedBySuperAdmin(superAdmin);
+        } else {
+            expense.setStatus(ExpenseStatus.REJECTED);
+            expense.setRejectionReason(request.rejectionReason());
+        }
+        return mapToResponse(directJobExpenseRepository.save(expense));
+    }
 
     @Transactional
     @Auditable(action = "RECORD_DIRECT_JOB_EXPENSE")
@@ -46,23 +68,17 @@ public class DirectExpenseService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "JOB_REQUIRED", "Specify either a Build Order or Repair Request");
         }
 
-        AppUser superAdmin = appUserRepository.findById(request.approvedBySuperAdminId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ADMIN_NOT_FOUND", "Approving Super Admin not found"));
-
         DirectJobExpense expense = new DirectJobExpense();
-        String jobRef = null;
 
         if (request.buildOrderId() != null) {
             BuildOrder order = buildOrderRepository.findById(request.buildOrderId())
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Build order not found"));
             expense.setBuildOrder(order);
-            jobRef = order.getOrderNumber();
         }
         if (request.repairRequestId() != null) {
             RepairRequest repair = repairRequestRepository.findById(request.repairRequestId())
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REPAIR_NOT_FOUND", "Repair request not found"));
             expense.setRepairRequest(repair);
-            jobRef = repair.getRepairNumber();
         }
 
         if (receiptFile != null && !receiptFile.isEmpty()) {
@@ -72,20 +88,27 @@ public class DirectExpenseService {
         expense.setDescription(request.description().trim());
         expense.setAmount(request.amount());
         expense.setRecordedByAccountant(accountant);
-        expense.setApprovedBySuperAdmin(superAdmin);
+        expense.setStatus(ExpenseStatus.PENDING_SUPER_ADMIN_APPROVAL);
 
-        DirectJobExpense saved = directJobExpenseRepository.save(expense);
+        return mapToResponse(directJobExpenseRepository.save(expense));
+    }
+    public DirectJobExpenseResponse mapToResponse(DirectJobExpense e) {
+        String jobRef = (e.getBuildOrder() != null)
+                ? e.getBuildOrder().getOrderNumber()
+                : (e.getRepairRequest() != null ? e.getRepairRequest().getRepairNumber() : null);
+
         return new DirectJobExpenseResponse(
-                saved.getId(),
-                saved.getBuildOrder() != null ? saved.getBuildOrder().getId() : null,
-                saved.getRepairRequest() != null ? saved.getRepairRequest().getId() : null,
+                e.getId(),
+                e.getBuildOrder() != null ? e.getBuildOrder().getId() : null,
+                e.getRepairRequest() != null ? e.getRepairRequest().getId() : null,
                 jobRef,
-                saved.getDescription(),
-                saved.getAmount(),
-                saved.getReceiptUrl(),
-                accountant.getFullName(),
-                superAdmin.getFullName(),
-                saved.getCreatedAt()
+                e.getDescription(),
+                e.getAmount(),
+                e.getReceiptUrl(),
+                e.getStatus().name(),
+                e.getRecordedByAccountant() != null ? e.getRecordedByAccountant().getFullName() : null,
+                e.getApprovedBySuperAdmin() != null ? e.getApprovedBySuperAdmin().getFullName() : null,
+                e.getCreatedAt()
         );
     }
 }

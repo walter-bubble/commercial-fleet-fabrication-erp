@@ -43,13 +43,12 @@ public class EmployeeController {
                 .body(ApiResponse.success("Worker registered and sent to Finance for payroll enrollment", response));
     }
 
-    // [ADDED] Paginated employee directory (supports ?activeOnly=true for Accountant payroll formulation)
     @GetMapping
     @PreAuthorize("hasAnyRole('WORKSHOP_FOREMAN', 'ACCOUNTANT', 'SUPER_ADMIN')")
-    public ResponseEntity<ApiResponse<Page<EmployeeResponse>>> getAllEmployees(
-            @RequestParam(required = false) Boolean activeOnly,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+    public ResponseEntity<ApiResponse<Page<EmployeeResponse>>> getAllEmployees(@RequestParam(required = false) Boolean activeOnly,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), 100);
 
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         return ResponseEntity.ok(ApiResponse.success(

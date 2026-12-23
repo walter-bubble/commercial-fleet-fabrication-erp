@@ -42,7 +42,7 @@ public class RepairRequest {
     @Column(name = "vehicle_model",nullable = false,length = 80)
     private String vehicleModel;
 
-    @Column(name = "registration_number",nullable = false)
+    @Column(name = "registration_number",length = 25)
     private String registrationNumber;
 
     @Column(name = "chassis_number")

@@ -59,7 +59,7 @@ public class RegistrationService {
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setRole(assignedRole);
 
-        AppUser saved = appUserRepository.save(user);
+        AppUser saved = appUserRepository.saveAndFlush(user);
         return new UserProfileResponse(
                 saved.getId(),
                 saved.getFullName(),
@@ -94,7 +94,7 @@ public class RegistrationService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVITE_EXPIRED", "This invite code has expired");
         }
         invite.setUsed(true);
-        inviteCodeRepository.save(invite);
+        inviteCodeRepository.saveAndFlush(invite);
     }
 }
 

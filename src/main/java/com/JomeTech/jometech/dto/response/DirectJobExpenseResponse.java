@@ -12,6 +12,7 @@ public record DirectJobExpenseResponse(
         String description,
         BigDecimal amount,
         String receiptUrl,
+        String status,
         String recordedByAccountantName,
         String approvedBySuperAdminName,
         Instant createdAt

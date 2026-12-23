@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.SourceType;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -34,7 +35,7 @@ public class ChassisModel {
     @Column(name = "active",nullable = false)
     private boolean active = true;
 
-    @CreationTimestamp
+    @CreationTimestamp(source = SourceType.VM)
     @Column(name = "created_at", nullable = false,updatable = false)
     private Instant createdAt;
 }

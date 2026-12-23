@@ -87,12 +87,12 @@ public class ProcurementController {
 
     @GetMapping("/requisitions")
     @PreAuthorize("hasAnyRole('PROCUREMENT_STORES', 'ACCOUNTANT', 'SUPER_ADMIN')")
-    public ResponseEntity<ApiResponse<Page<PurchaseRequisitionResponse>>> getRequisitions(
-            @RequestParam(required = false) RequisitionStatus status,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+    public ResponseEntity<ApiResponse<Page<PurchaseRequisitionResponse>>> getRequisitions(@RequestParam(required = false) RequisitionStatus status,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), 100);
 
-        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        PageRequest pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
         return ResponseEntity.ok(ApiResponse.success("Purchase requisitions retrieved", procurementService.getRequisitions(status, pageable)));
     }
 
@@ -140,5 +140,24 @@ public class ProcurementController {
     @PreAuthorize("hasRole('PROCUREMENT_STORES')")
     public ResponseEntity<ApiResponse<PurchaseRequisitionResponse>> receiveStock(@PathVariable UUID requisitionId) {
         return ResponseEntity.ok(ApiResponse.success("Items received into store inventory", procurementService.receiveStockIntoStore(requisitionId)));
+    }
+    @PatchMapping("/requisitions/{requisitionId}/mark-failed")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<PurchaseRequisitionResponse>> markRequisitionPayoutFailed(
+            @PathVariable UUID requisitionId,
+            @Valid @RequestBody MarkPayoutFailedRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Requisition payout marked as failed after M-Pesa portal verification",
+                procurementService.markRequisitionPayoutFailed(requisitionId, request)));
+    }
+
+    @PatchMapping("/requisitions/{requisitionId}/confirm-paid")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<PurchaseRequisitionResponse>> confirmRequisitionPaid(
+            @PathVariable UUID requisitionId,
+            @Valid @RequestBody ConfirmPayoutPaidRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Requisition payout confirmed as paid",
+                procurementService.confirmRequisitionDisbursed(requisitionId, request)));
     }
 }

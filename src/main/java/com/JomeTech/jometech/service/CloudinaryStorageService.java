@@ -55,7 +55,7 @@ public class CloudinaryStorageService {
             return urls;
         }
         for(MultipartFile file:files){
-            if(file !=null && file.isEmpty()){
+            if(file !=null && !file.isEmpty()){
                 urls.add(uploadFile(file,folder));
             }
         }

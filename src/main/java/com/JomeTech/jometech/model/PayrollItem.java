@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -51,4 +52,13 @@ public class PayrollItem {
 
     @Column(name = "mpesa_transaction_ref",length = 100)
     private String mpesaTransactionRef;
+
+    @Column(name = "attempt_count")
+    private Integer attemptCount = 0;
+
+    @Column(name = "failure_reason", length = 500)
+    private String failureReason;
+
+    @Column(name = "processing_started_at")
+    private Instant processingStartedAt;
 }

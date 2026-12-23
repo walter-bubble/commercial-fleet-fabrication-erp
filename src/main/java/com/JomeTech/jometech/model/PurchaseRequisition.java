@@ -72,6 +72,15 @@ public class PurchaseRequisition {
     @Column(name = "rejection_reason",length = 500)
     private String rejectionReason;
 
+    @Column(name = "attempt_count")
+    private Integer attemptCount = 0;
+
+    @Column(name = "failure_reason", length = 500)
+    private String failureReason;
+
+    @Column(name = "attempted_references", length = 500)
+    private String attemptedReferences;
+
     @CreationTimestamp
     @Column(name = "created_at",updatable = false)
     private Instant createdAt;

@@ -15,12 +15,12 @@ public interface DirectJobExpenseRepository extends JpaRepository<DirectJobExpen
 
     List<DirectJobExpense> findByRepairRequestIdOrderByCreatedAtDesc(UUID repairRequestId);
 
-    @Query("SELECT COALESCE(SUM(e.amount), 0) FROM DirectJobExpense e WHERE e.buildOrder.id = :buildOrderId")
+    @Query("SELECT COALESCE(SUM(e.amount), 0) FROM DirectJobExpense e WHERE e.buildOrder.id = :buildOrderId AND e.status = com.JomeTech.jometech.enums.ExpenseStatus.APPROVED")
     BigDecimal sumTotalExpensesByBuildOrderId(@Param("buildOrderId") UUID buildOrderId);
 
-    @Query("SELECT COALESCE(SUM(e.amount), 0) FROM DirectJobExpense e WHERE e.repairRequest.id = :repairRequestId")
+    @Query("SELECT COALESCE(SUM(e.amount), 0) FROM DirectJobExpense e WHERE e.repairRequest.id = :repairRequestId AND e.status = com.JomeTech.jometech.enums.ExpenseStatus.APPROVED")
     BigDecimal sumTotalExpensesByRepairRequestId(@Param("repairRequestId") UUID repairRequestId);
 
-    @Query("SELECT COALESCE(SUM(e.amount), 0) FROM DirectJobExpense e")
+    @Query("SELECT COALESCE(SUM(e.amount), 0) FROM DirectJobExpense e WHERE e.status = com.JomeTech.jometech.enums.ExpenseStatus.APPROVED")
     BigDecimal sumAllDirectJobExpenses();
 }

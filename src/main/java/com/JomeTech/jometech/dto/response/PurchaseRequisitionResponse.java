@@ -21,6 +21,7 @@ public record PurchaseRequisitionResponse(
         List<RequisitionItemResponse> items,
         Instant createdAt,
         Instant approvedAt,
-        Instant disbursedAt
+        Instant disbursedAt,
+        String failureReason
 ) {
 }

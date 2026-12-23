@@ -115,6 +115,19 @@ public class RepairRequestService {
         if (repair.getStatus() == OrderStatus.QUOTE_REQUESTED || repair.getStatus() == OrderStatus.AWAITING_DEPOSIT) {
             throw new ApiException(HttpStatus.FORBIDDEN, "DEPOSIT_NOT_PAID", "Cannot start repair work until initial deposit is confirmed");
         }
+        OrderStatus current = repair.getStatus();
+        boolean validTransition = (current == OrderStatus.DEPOSIT_PAID && nextStatus == OrderStatus.IN_PROGRESS)
+                || (current == OrderStatus.IN_PROGRESS && (nextStatus == OrderStatus.COMPLETED_AWAITING_BALANCE || nextStatus == OrderStatus.READY_FOR_RELEASE))
+                || (current == OrderStatus.READY_FOR_RELEASE && nextStatus == OrderStatus.DELIVERED);
+
+        if (!validTransition) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_REPAIR_TRANSITION",
+                    "Cannot transition repair from " + current.name() + " to " + nextStatus.name()
+            );
+        }
+
 
         if (nextStatus == OrderStatus.COMPLETED_AWAITING_BALANCE || nextStatus == OrderStatus.READY_FOR_RELEASE) {
             BigDecimal totalPaid = paymentMilestoneRepository.sumPaidAmountByRepairRequestId(repair.getId());
@@ -142,7 +155,6 @@ public class RepairRequestService {
                 .toList();
     }
 
-    // [ADDED] Paginated all repairs for staff roles with optional status filter
     @Transactional(readOnly = true)
     public Page<RepairRequestResponse> getAllRepairs(OrderStatus status, Pageable pageable) {
         Page<RepairRequest> page = (status != null)
@@ -151,7 +163,6 @@ public class RepairRequestService {
         return page.map(this::mapToResponse);
     }
 
-    // [ADDED] Single repair detail with IDOR client ownership guard
     @Transactional(readOnly = true)
     public RepairRequestResponse getRepairById(UUID repairId, AppUser currentUser) {
         RepairRequest repair = findRepairWithOwnershipCheck(repairId, currentUser);
